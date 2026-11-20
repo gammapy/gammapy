@@ -1442,6 +1442,23 @@ def test_stack_npred():
     assert_allclose(stacked.gti.time_sum, 3600 * u.s)
 
 
+def test_mask_safe_edisp_energy_thresholds():
+    # energy pixel coordinates of bin centres carry round-off, which must not
+    # turn a masked bin next to a safe one into a safe bin
+    axis = MapAxis.from_energy_bounds("0.1 TeV", "100 TeV", nbin=12)
+    axis_etrue = MapAxis.from_energy_bounds(
+        "0.05 TeV", "200 TeV", nbin=24, name="energy_true"
+    )
+    geom = WcsGeom.create(skydir=(0, 0), binsz=0.1, width=1, frame="icrs", axes=[axis])
+    dataset = MapDataset.create(geom, energy_axis_true=axis_etrue, binsz_irf=0.5)
+
+    for edge in axis.edges:
+        for kwargs in [{"energy_min": edge}, {"energy_max": edge}]:
+            dataset.mask_safe = geom.energy_mask(**kwargs)
+            expected = dataset.mask_safe.data[:, :2, :2]
+            assert_equal(dataset.mask_safe_edisp.data[0], expected)
+
+
 def to_cube(image):
     # introduce a fake energy axis for now
     axis = MapAxis.from_edges([1, 10] * u.TeV, name="energy")

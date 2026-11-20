@@ -1078,7 +1078,18 @@ class MapDataset(Dataset):
         # allow extrapolation only along spatial dimension
         # to support case where mask_safe geom and irfs geom are different
         geom_same_axes = geom.to_image().to_cube(self.mask_safe.geom.axes)
-        mask_safe_edisp = self.mask_safe.interp_to_geom(geom_same_axes, fill_value=None)
+        mask_geom = self.mask_safe.geom
+        if isinstance(mask_geom, WcsGeom) and mask_geom.is_regular:
+            # use exact integer pixels along the non-spatial axes, which are the
+            # same: round-off would make a masked bin next to a safe one non-zero
+            pix = mask_geom.coord_to_pix(geom_same_axes.get_coord())
+            pix = pix[:2] + geom_same_axes.get_idx()[2:]
+            data = self.mask_safe.interp_by_pix(pix, fill_value=None)
+            mask_safe_edisp = Map.from_geom(geom_same_axes, data=data.astype(bool))
+        else:
+            mask_safe_edisp = self.mask_safe.interp_to_geom(
+                geom_same_axes, fill_value=None
+            )
         mask_safe_edisp = mask_safe_edisp.interp_to_geom(geom)
         return mask_safe_edisp
 
