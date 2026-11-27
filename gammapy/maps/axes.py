@@ -927,6 +927,11 @@ class MapAxis:
             with np.errstate(invalid="ignore"):
                 idx[coord > edges[-1]] = INVALID_INDEX.int
 
+        # A value on the last edge belongs to the last bin. Compare in pixel
+        # coordinates since the edges can carry rounding errors.
+        with np.errstate(invalid="ignore"):
+            idx[np.isclose(self.coord_to_pix(coord), self.nbin - 0.5)] = self.nbin - 1
+
         idx[~np.isfinite(coord)] = INVALID_INDEX.int
 
         return idx

@@ -457,6 +457,21 @@ def test_mapaxis_coord_to_idx(nodes, interp, node_type):
     assert_allclose(np.arange(axis.nbin, dtype=int), axis.coord_to_idx(axis.center))
 
 
+@pytest.mark.parametrize(
+    ("edges", "interp"),
+    [
+        ([0, 1, 2, 3, 4, 5], "lin"),
+        ([1, 2, 4, 8], "log"),
+        ([0, 1, 4], "sqrt"),
+    ],
+)
+def test_mapaxis_coord_to_idx_last_edge(edges, interp):
+    axis = MapAxis.from_edges(edges, name="x", interp=interp)
+
+    idx = axis.coord_to_idx([edges[0], edges[-1], 1.1 * edges[-1]])
+    assert_equal(idx, [0, axis.nbin - 1, -1])
+
+
 @pytest.mark.parametrize(("nodes", "interp", "node_type"), MAP_AXIS_NODE_TYPES)
 def test_mapaxis_slice(nodes, interp, node_type):
     axis = MapAxis(nodes, interp=interp, node_type=node_type)
