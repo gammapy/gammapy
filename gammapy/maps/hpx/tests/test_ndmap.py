@@ -178,6 +178,17 @@ def test_hpxmap_interp_by_coord(nside, nested, frame, region, axes):
     assert_allclose(m.get_by_coord(coords), m.interp_by_coord(coords, method="linear"))
 
 
+@pytest.mark.parametrize("method", ["linear", "nearest"])
+def test_hpxmap_interp_by_coord_fill_value(method):
+    geom = HpxGeom(nside=32, region="DISK(0.,0.,45.)")
+    m = HpxNDMap(geom=geom, data=np.ones(geom.data_shape))
+    coords = SkyCoord([0, 90], [0, 0], unit="deg", frame=geom.frame)
+
+    values = m.interp_by_coord(coords, method=method, fill_value=0)
+
+    assert_allclose(values, [1, 0])
+
+
 def test_hpxmap_interp_by_coord_quantities():
     ax = MapAxis(np.logspace(0.0, 3.0, 3), interp="log", name="energy", unit="TeV")
     geom = HpxGeom(nside=1, axes=[ax])
