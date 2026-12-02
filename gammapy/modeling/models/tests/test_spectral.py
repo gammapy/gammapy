@@ -1309,6 +1309,18 @@ def test_energy_flux_error_exp_cutoff_power_law():
     assert_allclose(eflux_errp.value / 1e-12, 2.052225, rtol=7e-1)
 
 
+def test_negative_cutoff_exp_cutoff_power_law(caplog):
+    model = ExpCutoffPowerLawSpectralModel(lambda_=-0.1 * u.Unit("TeV-1"), alpha=0.5)
+    with caplog.at_level(logging.WARNING):
+        value = model(1 * u.TeV)
+    print(caplog.messages)
+    assert np.isnan(value)
+    assert (
+        "Negative `lambda_` with non-integer `alpha` is undefined. Model values will be NaN. To avoid this, set the minimum `lambda_` to a positive value."
+        in caplog.messages
+    )
+
+
 def test_integral_bpl():
     bpl = BrokenPowerLawSpectralModel(
         index1=2.3,

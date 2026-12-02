@@ -1566,6 +1566,13 @@ class ExpCutoffPowerLawSpectralModel(SpectralModel):
         :math:`\alpha`.
         Default is 1.
 
+    Notes
+    -----
+    If ``lambda_`` is negative and ``alpha`` is not an integer, the result is
+    a complex number, so numpy will return a``NaN``.
+    Negative values of ``lambda_`` are generally not physically meaningful.
+    ``lambda_`` can be kept positive by setting its ``min`` value.
+
     See Also
     --------
     ExpCutoffPowerLawNormSpectralModel
@@ -1588,8 +1595,16 @@ class ExpCutoffPowerLawSpectralModel(SpectralModel):
     def evaluate(energy, index, amplitude, reference, lambda_, alpha):
         """Evaluate the model (static function)."""
         pwl = amplitude * (energy / reference) ** (-index)
-        cutoff = np.exp(-np.power(energy * lambda_, alpha))
+        invalid_cutoff = np.any(lambda_ < 0) and not np.all(np.mod(alpha, 1) == 0)
 
+        if invalid_cutoff:
+            log.warning(
+                "Negative `lambda_` with non-integer `alpha` is undefined. "
+                "Model values will be NaN. To avoid this, set the minimum "
+                "`lambda_` to a positive value."
+            )
+        with np.errstate(invalid="ignore" if invalid_cutoff else "warn"):
+            cutoff = np.exp(-np.power(energy * lambda_, alpha))
         return pwl * cutoff
 
     @property
@@ -1639,6 +1654,13 @@ class ExpCutoffPowerLawNormSpectralModel(SpectralModel):
         :math:`\alpha`.
         Default is 1.
 
+    Notes
+    -----
+    If ``lambda_`` is negative and ``alpha`` is not an integer, the result is
+    a complex number, so numpy will return a``NaN``.
+    Negative values of ``lambda_`` are generally not physically meaningful.
+    ``lambda_`` can be kept positive by setting its ``min`` value.
+
     See Also
     --------
     ExpCutoffPowerLawSpectralModel
@@ -1672,7 +1694,16 @@ class ExpCutoffPowerLawNormSpectralModel(SpectralModel):
     def evaluate(energy, index, norm, reference, lambda_, alpha):
         """Evaluate the model (static function)."""
         pwl = norm * (energy / reference) ** (-index)
-        cutoff = np.exp(-np.power(energy * lambda_, alpha))
+        invalid_cutoff = np.any(lambda_ < 0) and not np.all(np.mod(alpha, 1) == 0)
+
+        if invalid_cutoff:
+            log.warning(
+                "Negative `lambda_` with non-integer `alpha` is undefined. "
+                "Model values will be NaN. To avoid this, set the minimum "
+                "`lambda_` to a positive value."
+            )
+        with np.errstate(invalid="ignore" if invalid_cutoff else "warn"):
+            cutoff = np.exp(-np.power(energy * lambda_, alpha))
 
         return pwl * cutoff
 
