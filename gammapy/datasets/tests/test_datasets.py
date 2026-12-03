@@ -4,12 +4,13 @@ import pytest
 import numpy as np
 import astropy.units as u
 from numpy.testing import assert_allclose, assert_equal
-from gammapy.datasets import Datasets, SpectrumDatasetOnOff
+from gammapy.datasets import Datasets, MapDataset, SpectrumDatasetOnOff
 from gammapy.datasets.tests.test_map import get_map_dataset
 from gammapy.maps import MapAxis, WcsGeom
 from gammapy.modeling import Fit
 from gammapy.modeling.models import (
     FoVBackgroundModel,
+    GaussianPrior,
     Models,
     SkyModel,
     PiecewiseNormSpectralModel,
@@ -304,3 +305,26 @@ def test_is_all_same_geom_false(heterogenous_map_datasets):
 def test_dataset_stat_sum_deprecation(map_datasets):
     with pytest.warns(GammapyDeprecationWarning):
         map_datasets[0].stat_sum()
+
+
+def test_datasets_stat_sum_shared_parameter_prior_counted_once():
+    energy_axis = MapAxis.from_energy_bounds(1, 10, nbin=2, unit="TeV")
+    geom = WcsGeom.create(npix=5, axes=[energy_axis])
+    datasets = Datasets([MapDataset.create(geom, name=name) for name in ("d1", "d2")])
+
+    bkg1 = FoVBackgroundModel(dataset_name="d1")
+    bkg2 = FoVBackgroundModel(dataset_name="d2")
+    bkg2.spectral_model.norm = bkg1.spectral_model.norm
+
+    bkg1.spectral_model.norm.prior = GaussianPrior(mu=1, sigma=0.1)
+    bkg1.spectral_model.norm.value = 1.2
+    datasets.models = [bkg1, bkg2]
+
+    # the prior must be counted once, not once per model sharing the parameter
+    norm = bkg1.spectral_model.norm
+    expected = norm.prior_stat_sum()
+    assert_allclose(datasets.models.parameters.prior_stat_sum(), expected)
+    assert_allclose(
+        datasets.stat_sum(), datasets.stat_sum_likelihood() + expected, rtol=1e-10
+    )
+    assert_allclose(expected, 1.2327, rtol=1e-3)

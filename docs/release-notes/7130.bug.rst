@@ -1,0 +1,1 @@
+Fix the prior statistic of a parameter shared by several models (for example a linked background norm) being added once per model in `~gammapy.datasets.Datasets.stat_sum`. It is now counted only once.

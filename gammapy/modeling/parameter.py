@@ -631,7 +631,8 @@ class Parameters(collections.abc.Sequence):
 
     def prior_stat_sum(self):
         parameters_stat_sum = 0
-        for par in self:
+        # a parameter shared by several models must only be counted once
+        for par in self.unique_parameters:
             if par.prior is not None:
                 parameters_stat_sum += par.prior_stat_sum()
         return parameters_stat_sum
