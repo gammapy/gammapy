@@ -414,7 +414,8 @@ class MapDataset(Dataset):
     It bundles together binned counts, background, IRFs in the form of `~gammapy.maps.Map`.
     A safe mask and a fit mask can be added to exclude bins during the analysis.
     If models are assigned to it, it can compute predicted counts in each bin of the  counts `Map` and compute
-    the associated statistic function, here the Cash statistic (see `~gammapy.stats.cash`).
+    the associated statistic function, here the Cash statistic (see `~gammapy.stats.cash`) or
+    Cstat statistic (see `~gammapy.stats.cstat`).
 
     For more information see :ref:`datasets`.
 

@@ -300,7 +300,7 @@ class CashFitStatistic(FitStatistic):
 
 
 class CstatFitStatistic(FitStatistic):
-    """Cash statistic class for Poisson with known background."""
+    """Cstat statistic class for Poisson with known background."""
 
     @classmethod
     def stat_sum_dataset(cls, dataset):
@@ -312,9 +312,8 @@ class CstatFitStatistic(FitStatistic):
             counts, npred = counts[mask], npred[mask]
 
         counts = counts.astype(float)  # This might be done in the Dataset
-        return get_fit_statistics_compiled()["cstat_sum_compiled"](
-            counts.ravel(), npred.ravel()
-        )
+        # counts, npred = dataset.counts.data, dataset.npred().data
+        return np.sum(cstat(n_on=counts, mu_on=npred))
 
     @classmethod
     def stat_array_dataset(cls, dataset):

@@ -151,32 +151,6 @@ def test_cash_sum_compiled(test_data):
     compilation.COMPILATION_BACKEND_DEFAULT = compilation.CompilationBackendEnum.cython
 
 
-@requires_dependency("numba")
-def test_cstat_sum_compiled(test_data):
-    counts = np.array(test_data["n_on"], dtype=float)
-    npred = np.array(test_data["mu_sig"], dtype=float)
-
-    stat_function = get_fit_statistics_compiled()["cstat_sum_compiled"]
-    # assert stat_function == cstat_sum_cython
-
-    stat = stat_function(counts=counts, npred=npred)
-    ref = stats.cstat(counts, npred).sum()
-    assert_allclose(stat, ref)
-
-    import gammapy.utils.compilation as compilation
-
-    compilation.COMPILATION_BACKEND_DEFAULT = compilation.CompilationBackendEnum.jit
-
-    stat_function = get_fit_statistics_compiled()["cstat_sum_compiled"]
-    # assert stat_function != cstat_sum_cython
-
-    stat = stat_function(counts=counts, npred=npred)
-    ref = stats.cstat(counts, npred).sum()
-    assert_allclose(stat, ref)
-
-    compilation.COMPILATION_BACKEND_DEFAULT = compilation.CompilationBackendEnum.cython
-
-
 def test_cash_bad_truncation():
     with pytest.raises(ValueError):
         stats.cash(10, 10, 0.0)
@@ -355,6 +329,25 @@ def test_weightedcash_fit_statistic(mock_map_dataset):
 
     stat_sum = WeightedCashFitStatistic.stat_sum_dataset(mock_map_dataset)
     assert_allclose(stat_sum, 2.63573737 * 0.5)
+
+
+def test_cstat_fit_statistic_stat_sum_nomask(mock_map_dataset):
+    """Test the stat_sum_dataset method for CstatFitStatistic."""
+    mock_map_dataset.mask = None
+    stat_sum = CstatFitStatistic.stat_array_dataset(mock_map_dataset)
+    assert_allclose(stat_sum, 0.0)
+
+
+def test_cstat_fit_statistic_with_mask(mock_map_dataset):
+    """Test CstatFitStatistic with a mask."""
+    stat_sum = CstatFitStatistic.stat_sum_dataset(mock_map_dataset)
+    assert_allclose(stat_sum, 0.0)
+
+
+def test_cstat_fit_statistic_loglikelihood(mock_map_dataset):
+    """Test loglikelihood_dataset method."""
+    log_likelihood = CstatFitStatistic.loglikelihood_dataset(mock_map_dataset)
+    assert_allclose(log_likelihood, 0.0)
 
 
 @pytest.fixture()

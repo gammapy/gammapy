@@ -310,6 +310,19 @@ def test_map_dataset_weight(sky_model, geom, geom_etrue):
     assert_allclose(dataset.stat_sum_likelihood(), 3.0 * 12824.506311)
 
 
+@requires_data()
+def test_map_dataset_cstat(sky_model, geom, geom_etrue):
+    dataset = get_map_dataset(geom, geom_etrue)
+    dataset.stat_type = "cstat"
+
+    bkg_model = FoVBackgroundModel(dataset_name=dataset.name)
+    dataset.models = [sky_model, bkg_model]
+
+    dataset.counts = dataset.npred()
+    dataset.mask_safe = dataset.mask_fit
+    assert_allclose(dataset.stat_sum_likelihood(), 0.0)
+
+
 def test_map_dataset_name():
     with pytest.raises(ValueError, match="of type '<class 'int'>"):
         _ = MapDataset(name=6353)
