@@ -7,7 +7,7 @@ from scipy.stats import chi2
 from gammapy.utils.roots import find_roots
 from .fit_statistics import cash, wstat, cstat
 
-__all__ = ["WStatCountsStatistic", "CashCountsStatistic", "CstatCountsStatistic"]
+__all__ = ["WStatCountsStatistic", "CashCountsStatistic", "CStatCountsStatistic"]
 
 
 class CountsStatistic(abc.ABC):
@@ -481,35 +481,16 @@ class WStatCountsStatistic(CountsStatistic):
         )
 
 
-class CstatCountsStatistic(CountsStatistic):
+class CStatCountsStatistic(CashCountsStatistic):
     """Class to compute statistics for Poisson distributed variable with known background using the cstat parametrization.
 
     Parameters
     ----------
-    n_on : int
+    n_on : int or array of int
         Measured counts.
-    mu_bkg : float
+    mu_bkg : float or array of float
         Known level of background.
     """
-
-    def __init__(self, n_on, mu_bkg):
-        self.n_on = np.asanyarray(n_on)
-        self.mu_bkg = np.asanyarray(mu_bkg)
-
-    @property
-    def n_bkg(self):
-        """Expected background counts."""
-        return self.mu_bkg
-
-    @property
-    def n_sig(self):
-        """Excess."""
-        return self.n_on - self.n_bkg
-
-    @property
-    def error(self):
-        """Approximate error from the covariance matrix."""
-        return np.sqrt(self.n_on)
 
     @property
     def stat_null(self):
@@ -520,26 +501,6 @@ class CstatCountsStatistic(CountsStatistic):
     def stat_max(self):
         """Stat value for best fit hypothesis, i.e. expected signal mu = n_on - mu_bkg."""
         return cstat(self.n_on, self.n_on)
-
-    def info_dict(self):
-        """A dictionary of the relevant quantities.
-
-        Returns
-        -------
-        info_dict : dict
-            Dictionary with summary info.
-        """
-        info_dict = super().info_dict()
-        info_dict["mu_bkg"] = self.mu_bkg
-        return info_dict
-
-    def __str__(self):
-        str_ = f"{self.__class__.__name__}\n"
-        str_ += super().__str__()
-        str_ += "\t{:32}: {:.2f} \n".format(
-            "Predicted background counts", self.info_dict()["mu_bkg"]
-        )
-        return str_.expandtabs(tabsize=2)
 
     def _stat_fcn(self, mu, delta=0, index=None):
         return cstat(self.n_on[index], self.mu_bkg[index] + mu) - delta
@@ -552,7 +513,7 @@ class CstatCountsStatistic(CountsStatistic):
     def sum(self, axis=None):
         n_on = self.n_on.sum(axis=axis)
         bkg = self.n_bkg.sum(axis=axis)
-        return CstatCountsStatistic(n_on=n_on, mu_bkg=bkg)
+        return CStatCountsStatistic(n_on=n_on, mu_bkg=bkg)
 
     def __getitem__(self, key):
-        return CstatCountsStatistic(n_on=self.n_on[key], mu_bkg=self.n_bkg[key])
+        return CStatCountsStatistic(n_on=self.n_on[key], mu_bkg=self.n_bkg[key])

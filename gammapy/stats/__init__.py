@@ -3,7 +3,7 @@
 
 from .counts_statistic import (
     CashCountsStatistic,
-    CstatCountsStatistic,
+    CStatCountsStatistic,
     WStatCountsStatistic,
 )
 from .fit_statistics import (
@@ -14,7 +14,7 @@ from .fit_statistics import (
     wstat,
     Chi2FitStatistic,
     CashFitStatistic,
-    CstatFitStatistic,
+    CStatFitStatistic,
     Chi2AsymmetricErrorFitStatistic,
     GaussianPriorPenalty,
     ProfileFitStatistic,
@@ -35,7 +35,7 @@ from .utils import sigma_to_ts, ts_to_sigma
 
 FIT_STATISTICS_REGISTRY = {
     "cash": CashFitStatistic,
-    "cstat": CstatFitStatistic,
+    "cstat": CStatFitStatistic,
     "wstat": WStatFitStatistic,
     "chi2": Chi2FitStatistic,
     "distrib": Chi2AsymmetricErrorFitStatistic,
@@ -49,7 +49,7 @@ __all__ = [
     "Chi2FitStatistic",
     "Chi2AsymmetricErrorFitStatistic",
     "cstat",
-    "CstatCountsStatistic",
+    "CStatCountsStatistic",
     "GaussianPriorPenalty",
     "get_wstat_gof_terms",
     "get_wstat_mu_bkg",

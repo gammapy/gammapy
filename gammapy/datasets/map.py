@@ -15,7 +15,7 @@ from gammapy.maps import LabelMapAxis, Map, MapAxes, MapAxis, WcsGeom
 from gammapy.modeling.models import DatasetModels, FoVBackgroundModel, Models
 from gammapy.stats import (
     CashCountsStatistic,
-    CstatCountsStatistic,
+    CStatCountsStatistic,
     WStatCountsStatistic,
     get_wstat_mu_bkg,
 )
@@ -415,7 +415,7 @@ class MapDataset(Dataset):
     A safe mask and a fit mask can be added to exclude bins during the analysis.
     If models are assigned to it, it can compute predicted counts in each bin of the  counts `Map` and compute
     the associated statistic function, here the Cash statistic (see `~gammapy.stats.cash`) or
-    Cstat statistic (see `~gammapy.stats.cstat`).
+    CStat statistic (see `~gammapy.stats.cstat`).
 
     For more information see :ref:`datasets`.
 
@@ -1402,7 +1402,7 @@ class MapDataset(Dataset):
         elif self.stat_type == "cash":
             stat = CashCountsStatistic(counts_spec.data, npred_spec.data)
         elif self.stat_type == "cstat":
-            stat = CstatCountsStatistic(counts_spec.data, npred_spec.data)
+            stat = CStatCountsStatistic(counts_spec.data, npred_spec.data)
         excess_error = stat.error
 
         if method == "diff":
@@ -1793,7 +1793,7 @@ class MapDataset(Dataset):
         if self.stat_type == "cash":
             return CashCountsStatistic(self.counts, self.npred_background())
         elif self.stat_type == "cstat":
-            return CstatCountsStatistic(self.counts, self.npred_background())
+            return CStatCountsStatistic(self.counts, self.npred_background())
 
     def info_dict(self, in_safe_data_range=True):
         """Info dict with summary statistics, summed over energy.

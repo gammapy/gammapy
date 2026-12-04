@@ -11,7 +11,7 @@ from gammapy import stats
 from gammapy.stats.fit_statistics_cython import cash_sum_cython
 from gammapy.stats.fit_statistics import (
     CashFitStatistic,
-    CstatFitStatistic,
+    CStatFitStatistic,
     WeightedCashFitStatistic,
     WStatFitStatistic,
     Chi2FitStatistic,
@@ -332,21 +332,21 @@ def test_weightedcash_fit_statistic(mock_map_dataset):
 
 
 def test_cstat_fit_statistic_stat_sum_nomask(mock_map_dataset):
-    """Test the stat_sum_dataset method for CstatFitStatistic."""
+    """Test the stat_sum_dataset method for CStatFitStatistic."""
     mock_map_dataset.mask = None
-    stat_sum = CstatFitStatistic.stat_array_dataset(mock_map_dataset)
+    stat_sum = CStatFitStatistic.stat_array_dataset(mock_map_dataset)
     assert_allclose(stat_sum, 0.0)
 
 
 def test_cstat_fit_statistic_with_mask(mock_map_dataset):
-    """Test CstatFitStatistic with a mask."""
-    stat_sum = CstatFitStatistic.stat_sum_dataset(mock_map_dataset)
+    """Test CStatFitStatistic with a mask."""
+    stat_sum = CStatFitStatistic.stat_sum_dataset(mock_map_dataset)
     assert_allclose(stat_sum, 0.0)
 
 
 def test_cstat_fit_statistic_loglikelihood(mock_map_dataset):
     """Test loglikelihood_dataset method."""
-    log_likelihood = CstatFitStatistic.loglikelihood_dataset(mock_map_dataset)
+    log_likelihood = CStatFitStatistic.loglikelihood_dataset(mock_map_dataset)
     assert_allclose(log_likelihood, 0.0)
 
 

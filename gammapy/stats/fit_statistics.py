@@ -19,7 +19,7 @@ __all__ = [
     "get_wstat_mu_bkg",
     "get_wstat_gof_terms",
     "CashFitStatistic",
-    "CstatFitStatistic",
+    "CStatFitStatistic",
     "WStatFitStatistic",
     "Chi2FitStatistic",
     "Chi2AsymmetricErrorFitStatistic",
@@ -299,8 +299,8 @@ class CashFitStatistic(FitStatistic):
         return cash(n_on=counts, mu_on=npred)
 
 
-class CstatFitStatistic(FitStatistic):
-    """Cstat statistic class for Poisson with known background."""
+class CStatFitStatistic(FitStatistic):
+    """CStat statistic class for Poisson with known background."""
 
     @classmethod
     def stat_sum_dataset(cls, dataset):
@@ -312,8 +312,11 @@ class CstatFitStatistic(FitStatistic):
             counts, npred = counts[mask], npred[mask]
 
         counts = counts.astype(float)  # This might be done in the Dataset
-        # counts, npred = dataset.counts.data, dataset.npred().data
-        return np.sum(cstat(n_on=counts, mu_on=npred))
+        return get_fit_statistics_compiled()["cash_sum_compiled"](
+            counts.ravel(), npred.ravel()
+        ) - get_fit_statistics_compiled()["cash_sum_compiled"](
+            counts.ravel(), counts.ravel()
+        )
 
     @classmethod
     def stat_array_dataset(cls, dataset):
