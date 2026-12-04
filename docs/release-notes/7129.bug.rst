@@ -1,0 +1,1 @@
+Fix `~gammapy.maps.HpxNDMap.interp_by_coord` to apply ``fill_value`` outside the map geometry for linear and nearest-neighbor interpolation.

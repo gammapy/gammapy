@@ -377,11 +377,17 @@ class HpxNDMap(HpxMap):
         coords = MapCoord.create(coords, frame=self.geom.frame)
 
         if method == "linear":
-            return self._interp_by_coord(coords)
+            values = self._interp_by_coord(coords)
         elif method == "nearest":
-            return self.get_by_coord(coords)
+            values = self.get_by_coord(coords)
         else:
             raise ValueError(f"Invalid interpolation method: {method!r}")
+
+        if fill_value is not None:
+            mask = ~self.geom.contains(coords)
+            values = np.where(mask | ~np.isfinite(values), fill_value, values)
+
+        return values
 
     def interp_by_pix(self, pix, method=None, fill_value=None):
         """Interpolate map values at the given pixel coordinates."""
