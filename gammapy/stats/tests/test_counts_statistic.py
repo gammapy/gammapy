@@ -2,7 +2,11 @@
 import pytest
 import numpy as np
 from numpy.testing import assert_allclose
-from gammapy.stats import CashCountsStatistic, WStatCountsStatistic
+from gammapy.stats import (
+    CashCountsStatistic,
+    CStatCountsStatistic,
+    WStatCountsStatistic,
+)
 
 ref_array = np.ones((3, 2, 4))
 
@@ -42,6 +46,21 @@ values = [
 @pytest.mark.parametrize(("n_on", "mu_bkg", "result"), values)
 def test_cash_errors(n_on, mu_bkg, result):
     stat = CashCountsStatistic(n_on, mu_bkg)
+    errn = stat.compute_errn()
+    errp = stat.compute_errp()
+
+    assert_allclose(errn, result[0], atol=1e-5)
+    assert_allclose(errp, result[1], atol=1e-5)
+
+    errn = stat.compute_errn(2)
+    errp = stat.compute_errp(2)
+    assert_allclose(errn, result[2], atol=1e-5)
+    assert_allclose(errp, result[3], atol=1e-5)
+
+
+@pytest.mark.parametrize(("n_on", "mu_bkg", "result"), values)
+def test_cstat_errors(n_on, mu_bkg, result):
+    stat = CStatCountsStatistic(n_on, mu_bkg)
     errn = stat.compute_errn()
     errp = stat.compute_errp()
 
@@ -223,6 +242,34 @@ def test_cash_sum():
     assert_allclose(stat_sum.n_bkg, (10, 14, 26))
 
 
+def test_cstat_sum():
+    on = [1, 2, 3]
+    bkg = [0.5, 0.7, 1.3]
+
+    stat = CStatCountsStatistic(on, bkg)
+    stat_sum = stat.sum()
+
+    assert stat_sum.n_on == 6
+    assert_allclose(stat_sum.n_bkg, 2.5)
+
+    new_size = (2, 10, 3)
+    on = np.resize(on, new_size)
+    bkg = np.resize(bkg, new_size)
+
+    stat = CStatCountsStatistic(on, bkg)
+    stat_sum = stat.sum(axis=(2))
+
+    assert stat_sum.n_on.shape == (2, 10)
+    assert_allclose(stat_sum.n_on, 6)
+    assert_allclose(stat_sum.n_bkg, 2.5)
+
+    stat_sum = stat.sum(axis=(0, 1))
+
+    assert stat_sum.n_on.shape == (3,)
+    assert_allclose(stat_sum.n_on, (20, 40, 60))
+    assert_allclose(stat_sum.n_bkg, (10, 14, 26))
+
+
 def test_wstat_sum():
     on = [1, 2, 3]
     off = [5, 14, 8]
@@ -262,6 +309,11 @@ def test_CountStatistic_str():
     assert "CashCountsStatistic" in str(cash)
     assert "Total significance" in str(cash)
 
+    cstat = CStatCountsStatistic(n_on=4, mu_bkg=2)
+    assert "Predicted background counts" in str(cstat)
+    assert "CStatCountsStatistic" in str(cstat)
+    assert "Total significance" in str(cstat)
+
     wstat = WStatCountsStatistic(n_on=5, n_off=4, alpha=0.2, mu_sig=2)
     assert "Off counts" in str(wstat)
     assert "alpha " in str(wstat)
@@ -272,6 +324,11 @@ def test_CountStatistic_str():
 def test_counts_statistic_infodict():
     c1 = CashCountsStatistic(n_on=[3, 6], mu_bkg=[2, 1])
     info_dict = c1.sum().info_dict()
+    assert_allclose(info_dict["n_on"], 9)
+    assert_allclose(info_dict["significance"], 2.788, rtol=1e-3)
+
+    c2 = CStatCountsStatistic(n_on=[3, 6], mu_bkg=[2, 1])
+    info_dict = c2.sum().info_dict()
     assert_allclose(info_dict["n_on"], 9)
     assert_allclose(info_dict["significance"], 2.788, rtol=1e-3)
 
