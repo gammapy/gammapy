@@ -1,0 +1,1 @@
+Fix `~gammapy.stats.CashCountsStatistic.compute_upper_limit` to subtract the background when the number of counts is zero.
