@@ -1,0 +1,1 @@
+Improve handling of single-resolution explicit `~gammapy.maps.HpxGeom` regions by returning a scalar center coordinate and allowing region masks.
