@@ -1,112 +1,72 @@
-# This workflow is triggered by the completion of the CI workflow
-# It then checks out the pull request repository / branch, runs the
-# sonar scanner, downloads the coverage report and uploads the report
-# to the sonarqube server. This is necessary as forks don't have access
-# to secrets and SONAR_TOKEN is required to upload reports.
-#
-# Adapted from https://github.com/medplum/medplum/
+# Weekly SonarQube analysis of the main branch.
 
 name: SonarQube quality gate
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   sonar:
     name: SonarQube
     runs-on: ubuntu-latest
-    if: github.event.workflow_run.conclusion == 'success'
+    timeout-minutes: 60
+    if: github.repository == 'gammapy/gammapy' && github.ref == 'refs/heads/main'
+    env:
+      PYTEST_ADDOPTS: --color=yes -n auto --dist=loadscope
+      MPLBACKEND: agg
+      GAMMAPY_DATA: ${{ github.workspace }}/gammapy-datasets/dev
     steps:
-      - name: 'Download code coverage'
-        uses: actions/github-script@v9
-        with:
-          script: |
-            let allArtifacts = await github.rest.actions.listWorkflowRunArtifacts({
-               owner: context.repo.owner,
-               repo: context.repo.repo,
-               run_id: context.payload.workflow_run.id,
-            });
-            let matchArtifact = allArtifacts.data.artifacts.filter((artifact) => {
-              return artifact.name == "gammapy-coverage-report"
-            })[0];
-            let download = await github.rest.actions.downloadArtifact({
-               owner: context.repo.owner,
-               repo: context.repo.repo,
-               artifact_id: matchArtifact.id,
-               archive_format: 'zip',
-            });
-            let fs = require('fs');
-            fs.writeFileSync(`${process.env.GITHUB_WORKSPACE}/gammapy-coverage-report.zip`, Buffer.from(download.data));
-
-      - name: 'Unzip code coverage'
-        run: unzip gammapy-coverage-report.zip -d $HOME/coverage
-
-      - name: Set environment
-        run: |
-          cat $HOME/coverage/sonar_env >> "$GITHUB_ENV"
-          cat $HOME/coverage/sonar_env
-
-      - name: Checkout branch or tag
+      - name: Check out repository
         uses: actions/checkout@v7
-        if: github.event.workflow_run.event != 'pull_request'
         with:
-          repository: ${{ github.event.workflow_run.head_repository.full_name }}
-          ref: ${{ github.event.workflow_run.head_branch }}
           fetch-depth: 0
-          clean: false
-
-      - name: Checkout Pull Request commit
-        uses: actions/checkout@v7
-        if: github.event.workflow_run.event == 'pull_request'
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          repository: ${{ github.event.workflow_run.head_repository.full_name }}
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 0
-          clean: false
-
-      - name: Fetch upstream for correct PR diff
-        if: github.event.workflow_run.event == 'pull_request'
+          python-version: '3.13'
+          enable-cache: true
+          cache-dependency-glob: |
+            **/pyproject.toml
+      - name: Install FFTW3 (required to build Sherpa)
+        run: sudo apt-get update && sudo apt-get install -y libfftw3-dev
+      - name: Install gammapy and dependencies
+        run: uv sync --extra all --extra test --extra cov
+      - name: Get gammapy-data version
+        id: gammapy-data-version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git remote add upstream https://github.com/${{ github.repository }}.git
-          git fetch upstream ${{ env.TARGET_BRANCH }}
-
-      - name: Check artifact
+          sha=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/gammapy/gammapy-data/commits/main | jq -er '.sha[0:7]')
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Cache gammapy-datasets
+        id: cache-gammapy-datasets
+        uses: actions/cache@v6
+        with:
+          path: gammapy-datasets
+          key: gammapy-datasets-${{ steps.gammapy-data-version.outputs.sha }}
+          restore-keys: |
+            gammapy-datasets-
+      - name: Download gammapy-datasets
+        if: steps.cache-gammapy-datasets.outputs.cache-hit != 'true'
+        run: uv run gammapy download datasets
+      - name: Run tests with coverage
         run: |
-          cp -r $HOME/coverage .
-          ls -l coverage
-          cat coverage/coverage.xml
-
-      - name: Git info
-        run: |
-          git status
-          git log -n 5 --oneline
-          ls -l coverage
-
-      - name: Sonarqube Scan Branch or Tag
-        if: github.event.workflow_run.event != 'pull_request'
+          uv run pytest --doctest-rst --pyargs gammapy docs --cov gammapy --cov-config=.coveragerc
+          uv run coverage xml -o coverage.xml --rcfile=.coveragerc
+      - name: Get project version
+        id: version
+        run: echo "version=$(uv run python -c 'import gammapy; print(gammapy.__version__)')" >> "$GITHUB_OUTPUT"
+      - name: SonarQube scan
         uses: SonarSource/sonarqube-scan-action@v8
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: https://sonar-ctao.zeuthen.desy.de
         with:
           args: >
-            "-Dsonar.projectVersion=${{ env.PROJECT_VERSION }}"
-            "-Dsonar.branch.name=${{ github.event.workflow_run.head_branch }}"
-
-      - name: Sonarqube Scan PR
-        if: github.event.workflow_run.event == 'pull_request'
-        uses: SonarSource/sonarqube-scan-action@v8
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: https://sonar-ctao.zeuthen.desy.de
-        with:
-          args: >
-            "-Dsonar.projectVersion=${{ env.PROJECT_VERSION }}"
-            "-Dsonar.scm.revision=${{ github.event.workflow_run.head_sha }}"
-            "-Dsonar.pullrequest.key=${{ env.PR_NUMBER }}"
-            "-Dsonar.pullrequest.branch=${{ env.SOURCE_BRANCH }}"
-            "-Dsonar.pullrequest.base=${{ env.TARGET_BRANCH }}"
+            "-Dsonar.projectVersion=${{ steps.version.outputs.version }}"
