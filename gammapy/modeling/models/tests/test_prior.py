@@ -332,4 +332,4 @@ def test_prior_single_counting_shared_parameter():
     bkg1.spectral_model.norm.value = 1.2
 
     stat_sum = Models([bkg1, bkg2]).parameters.prior_stat_sum()
-    assert_allclose(stat_sum, 1.23, atol=1e-3)
+    assert_allclose(stat_sum, 1.2327, atol=1e-4)
