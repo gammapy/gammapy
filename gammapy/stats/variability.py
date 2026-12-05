@@ -314,6 +314,8 @@ def discrete_correlation(flux1, flux_err1, flux2, flux_err2, time1, time2, tau, 
     """
     flux1 = np.rollaxis(flux1, axis, 0)
     flux2 = np.rollaxis(flux2, axis, 0)
+    flux_err1 = np.rollaxis(flux_err1, axis, 0)
+    flux_err2 = np.rollaxis(flux_err2, axis, 0)
 
     if np.squeeze(flux1).shape[1:] != np.squeeze(flux2).shape[1:]:
         raise ValueError(
