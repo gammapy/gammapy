@@ -239,12 +239,10 @@ def test_compute_lightcurve_doublingtime(lc):
     htime_err = dtime["halving_err"].quantity
     hcoord = dtime["halving_coord"]
 
-    assert_allclose(htime, [[[245305.488189]], [[481572.588929]]] * u.s)
-    assert_allclose(htime_err, [[[31577.504812]], [[121698.940811]]] * u.s)
-    assert_time_allclose(
-        hcoord,
-        Time([[[55197.99960648]], [[55197.99960648]]], format="mjd", scale="utc"),
-    )
+    # the flux only rises in both energy bins, so there is no halving time
+    assert np.all(np.isnan(htime))
+    assert np.all(np.isnan(htime_err))
+    assert np.all(np.isnan(hcoord.mjd))
 
 
 def test_compute_dcf(lc, lc2):

@@ -219,6 +219,16 @@ def compute_flux_doubling(flux, flux_err, coords, axis=0):
     doubling = np.take_along_axis(axes, index, axis=-1)
     doubling_err = np.take_along_axis(axes_err, index, axis=-1)
 
+    # no rising (falling) step means there is no doubling (halving) time
+    valid = np.isfinite(axes)
+    found = np.stack(
+        [np.any(valid & (axes > 0), axis=-1), np.any(valid & (axes < 0), axis=-1)],
+        axis=-1,
+    )
+    doubling[~found] = np.nan
+    doubling_err[~found] = np.nan
+    coord[~found] = np.nan
+
     doubling_dict = {
         "doubling": doubling.T[0],
         "doubling_err": doubling_err.T[0],
