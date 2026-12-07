@@ -150,14 +150,26 @@ def test_cash_sum_compiled(test_data):
     compilation.COMPILATION_BACKEND_DEFAULT = compilation.CompilationBackendEnum.cython
 
 
-def test_cash_bad_truncation():
-    with pytest.raises(ValueError):
-        stats.cash(10, 10, 0.0)
+@pytest.mark.parametrize(
+    "truncation_value",
+    [0.0, -1.0, [1e-25, 0.0], [1e-25, -1.0], np.nan, [1e-25, np.nan]],
+)
+def test_cash_bad_truncation(truncation_value):
+    with pytest.raises(
+        ValueError, match="Cash statistic truncation value must be positive."
+    ):
+        stats.cash([10.0, 10.0], [10.0, 10.0], truncation_value)
 
 
-def test_cstat_bad_truncation():
-    with pytest.raises(ValueError):
-        stats.cstat(10, 10, 0.0)
+@pytest.mark.parametrize(
+    "truncation_value",
+    [0.0, -1.0, [1e-25, 0.0], [1e-25, -1.0], np.nan, [1e-25, np.nan]],
+)
+def test_cstat_bad_truncation(truncation_value):
+    with pytest.raises(
+        ValueError, match="Cstat statistic truncation value must be positive."
+    ):
+        stats.cstat([10.0, 10.0], [10.0, 10.0], truncation_value)
 
 
 def test_wstat_corner_cases():

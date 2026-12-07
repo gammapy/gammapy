@@ -68,7 +68,7 @@ def cash(n_on, mu_on, truncation_value=None):
     n_on = np.asanyarray(n_on)
     mu_on = np.asanyarray(mu_on)
     truncation_value = np.asanyarray(truncation_value)
-    if np.any(truncation_value) <= 0:
+    if not np.all(truncation_value > 0):
         raise ValueError("Cash statistic truncation value must be positive.")
 
     mu_on = np.where(mu_on <= truncation_value, truncation_value, mu_on)
@@ -126,7 +126,7 @@ def cstat(n_on, mu_on, truncation_value=None):
     mu_on = np.asanyarray(mu_on, dtype=np.float64)
     truncation_value = np.asanyarray(truncation_value, dtype=np.float64)
 
-    if np.any(truncation_value) <= 0:
+    if not np.all(truncation_value > 0):
         raise ValueError("Cstat statistic truncation value must be positive.")
 
     n_on = np.where(n_on <= truncation_value, truncation_value, n_on)
