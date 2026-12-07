@@ -1,0 +1,1 @@
+Fix ``truncation_value`` validation in `~gammapy.stats.cash` and `~gammapy.stats.cstat` to reject negative values, arrays containing non-positive values, and NaNs.
