@@ -1,7 +1,12 @@
 <!-- These are hidden comments. You can leave them or delete them. -->
 
-<!-- Don't be shy! Github issues or pull requests are welcome any time. -->
-<!-- But if you first want to chat, use the Gammapy Slack. -->
+<!-- Welcome to Gammapy -->
+
+<!-- We do not accept PRs run by an agent -->
+<!-- We do not accept PRs without prior discussion in a dedicated issue -->
+
+
+<!-- Please get in contact with us early -->
 <!-- See https://gammapy.org/contact.html -->
 
 **Description**
