@@ -79,9 +79,8 @@ class DMProfile(abc.ABC):
             Lower and upper bound of integration range.
         separation : `~numpy.ndarray`
             Separation angle in radians.
-        ndecade : int, optional
+        ndecade : int
             Number of grid points per decade used for the integration.
-            Default is 10000.
         squared : bool, optional
             Square the profile before integration.
             Default is True.
@@ -273,10 +272,10 @@ class EinastoProfile(DMProfile):
         <http://www.marcocirelli.net/PPPC4DMID.html>`_
     """
 
+    """Default scale radius as given in reference 2"""
     DEFAULT_SCALE_RADIUS = 28.44 * u.kpc
-    """Default scale radius as given in reference 2"""
+    """Default alpha as given in reference 2"""
     DEFAULT_ALPHA = 0.17
-    """Default scale radius as given in reference 2"""
 
     def __init__(self, r_s=None, alpha=None, rho_s=1 * u.Unit("GeV / cm3")):
         alpha = self.DEFAULT_ALPHA if alpha is None else alpha

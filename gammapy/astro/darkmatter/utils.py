@@ -28,7 +28,7 @@ class JFactory:
     distance : `~astropy.units.Quantity`
         Distance from the observer to the dark matter halo center,
         used to compute the line-of-sight integration geometry.
-    annihilation : `~astropy.units.Quantity`, optional
+    annihilation : bool, optional
         Decay or annihilation. Default is True.
     rmax : `~astropy.units.Quantity`
         Physical size of the dark matter halo (upper limit of the
