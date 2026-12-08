@@ -14,9 +14,13 @@ example that reproduces the issue along with details of the operating system and
 Contributing Code and Documentation
 -----------------------------------
 
-So you are interested in contributing to the Gammapy Project?  Excellent!
+So you are interested in contributing to the Gammapy Project? Excellent!
 We love contributions! Gammapy is open source, built on open source, and
-we'd love to have you hang out in our community.
+we'd love to have you hang out in our community. But first there are some
+important steps to follow.
+
+> [!Important]
+> All contributions must comply with our [AI guidelines](https://docs.gammapy.org/dev/development/guidelines.html#ai-guidelines).
 
 How to Contribute, Best Practices
 ---------------------------------
@@ -24,6 +28,11 @@ How to Contribute, Best Practices
 Most contributions to Gammapy are done via [pull requests](https://help.github.com/en/github/collaborating-with-issues-and-pull-requests/about-pull-requests)
 from GitHub users' forks of the [gammapy repository](https://github.com/gammapy/gammapy). If you are new to this
 style of development, you will want to read over our [Developer guide](https://docs.gammapy.org/dev/development/intro.html).
+
+> [!Important]
+> One should first get in contact early.
+> 
+> We do not accept PRs without prior discussion in a dedicated issue nor accept PRs run by an agent
 
 Promoting contributions
 -----------------------
