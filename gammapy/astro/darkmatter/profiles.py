@@ -39,7 +39,7 @@ class DMProfile(abc.ABC):
             return f"<pre>{html.escape(str(self))}</pre>"
 
     def scale_to_local_density(self, distance, local_density=None):
-        """Scale to local density.
+        """Scale ``rho_s`` in place to match the local density.
 
         Parameters
         ----------
