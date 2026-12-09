@@ -1045,7 +1045,7 @@ class WcsGeom(Geom, CacheInstanceMixin):
 
         Returns
         -------
-        map : `~gammapy.maps.WcsNDMap` of boolean type
+        map : `~gammapy.maps.WcsNDMap`
             Weights region mask.
         """
         geom = self.upsample(factor=oversampling_factor)
