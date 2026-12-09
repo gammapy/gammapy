@@ -1970,7 +1970,7 @@ class MapAxes(Sequence):
         Parameters
         ----------
         format : {"gadf"}, optional
-            Header format. Default is "gadf".
+            Header format. Only "gadf" is currently supported.
 
         Returns
         -------
@@ -3080,7 +3080,7 @@ class TimeMapAxis:
         Parameters
         ----------
         format : {"gadf"}, optional
-            Format specification. Default is "gadf".
+            Format specification. Only "gadf" is currently supported.
         idx : int, optional
             Column index of the axis. Default is 0.
 
