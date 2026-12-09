@@ -21,6 +21,8 @@ important steps to follow.
 
 > [!Important]
 > All contributions must comply with our [AI guidelines](https://docs.gammapy.org/dev/development/guidelines.html#ai-guidelines).
+>
+> Any suspected incorrect disclosure can lead to direct closure, and a potential future ban.
 
 How to Contribute, Best Practices
 ---------------------------------
@@ -32,7 +34,7 @@ style of development, you will want to read over our [Developer guide](https://d
 > [!Important]
 > One should first get in contact early.
 > 
-> We do not accept PRs without prior discussion in a dedicated issue nor accept PRs run by an agent
+> We do not accept PRs without prior discussion in a dedicated issue/internal slack channel, nor accept PRs run by an agent
 
 Promoting contributions
 -----------------------
