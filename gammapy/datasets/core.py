@@ -446,7 +446,7 @@ class Datasets(collections.abc.MutableSequence):
         cache : bool
             Whether to cache the data after loading. Default is True.
         checksum : bool
-            Whether to perform checksum verification. Default is False.
+            Whether to perform checksum verification. Default is True.
 
         Returns
         -------
