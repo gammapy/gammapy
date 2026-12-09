@@ -36,7 +36,13 @@ the following sub-packages (e.g. `gammapy.makers`):
  workflow     --- Analysis workflow
 """
 
-__all__ = ["__version__", "song", "__maincitation__", "__acknowledgment__"]
+__all__ = [
+    "__version__",
+    "song",
+    "__maincitation__",
+    "__acknowledgment__",
+    "__bibtex__",
+]
 
 from importlib.resources import files
 from importlib.metadata import PackageNotFoundError, version
