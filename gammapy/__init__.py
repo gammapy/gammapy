@@ -9,10 +9,10 @@ it only contains this:
 
 ::
 
- test                --- Run Gammapy unit tests
  __version__         --- Gammapy version string
  __maincitation__    --- Gammapy main paper
  __acknowledgment__  --- Gammapy acknowledgment
+ __bibtex__          --- Gammapy BibTeX citation
 
 
 The Gammapy functionality is available for import from
@@ -20,8 +20,10 @@ the following sub-packages (e.g. `gammapy.makers`):
 
 ::
 
+ analysis     --- Analysis functionalities
  astro        --- Astrophysical source and population models
  catalog      --- Source catalog tools
+ datasets     --- Dataset handling and management
  makers       --- Data reduction functionality
  data         --- Data and observation handling
  irf          --- Instrument response functions (IRFs)
@@ -30,6 +32,8 @@ the following sub-packages (e.g. `gammapy.makers`):
  estimators   --- High level flux estimation
  stats        --- Statistics tools
  utils        --- Utility functions and classes
+ visualization--- Visualisation functionalities
+ workflow     --- Analysis workflow
 """
 
 __all__ = ["__version__", "song", "__maincitation__", "__acknowledgment__"]
