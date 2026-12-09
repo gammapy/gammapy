@@ -1,21 +1,31 @@
-# Weekly SonarQube analysis of the main branch.
+# SonarQube analysis of the main branch (weekly) and of release tags.
+# The tests run in a job without secrets; only the scan job has SONAR_TOKEN
+# and it never installs or imports project dependencies.
 
 name: SonarQube quality gate
 
 on:
   schedule:
     - cron: "0 3 * * 1"
+  push:
+    tags:
+      - 'v*'
+      - '!v*.dev'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  sonar:
-    name: SonarQube
+  tests:
+    name: Tests with coverage
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: github.repository == 'gammapy/gammapy' && github.ref == 'refs/heads/main'
+    if: >
+      github.repository == 'gammapy/gammapy' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
       PYTEST_ADDOPTS: --color=yes -n auto --dist=loadscope
       MPLBACKEND: agg
@@ -62,11 +72,52 @@ jobs:
       - name: Get project version
         id: version
         run: echo "version=$(uv run python -c 'import gammapy; print(gammapy.__version__)')" >> "$GITHUB_OUTPUT"
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage.xml
+          if-no-files-found: error
+          retention-days: 3
+
+  sonar:
+    name: SonarQube scan
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download coverage report
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage
+          path: ${{ runner.temp }}/coverage
+      # Copy only the report: the artifact comes from the job that ran project dependencies.
+      - name: Copy coverage report
+        run: cp "$RUNNER_TEMP/coverage/coverage.xml" coverage.xml
+      # The version comes from the job that ran project dependencies: treat it as data.
+      - name: Validate scan parameters
+        id: params
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          VERSION: ${{ needs.tests.outputs.version }}
+        run: |
+          pattern='^[A-Za-z0-9._+!-]+$'
+          [[ "$REF_NAME" =~ $pattern ]] || { echo "Unexpected ref name"; exit 1; }
+          [[ "$VERSION" =~ $pattern ]] || { echo "Unexpected version"; exit 1; }
+          echo "branch=$REF_NAME" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: SonarQube scan
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: https://sonar-ctao.zeuthen.desy.de
         with:
           args: >
-            "-Dsonar.projectVersion=${{ steps.version.outputs.version }}"
+            "-Dsonar.projectVersion=${{ steps.params.outputs.version }}"
+            "-Dsonar.branch.name=${{ steps.params.outputs.branch }}"
+            "-Dsonar.qualitygate.wait=true"
