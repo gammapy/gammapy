@@ -35,7 +35,11 @@ class JFactory:
         line-of-sight integral). For extragalactic sources, this should
         be set to the halo radius (~kpc), **not** the distance to the
         source. Defaults to ``distance`` for backward compatibility,
-        which is only appropriate for Galactic sources.
+    rmax : `~astropy.units.Quantity`
+        Physical radius of the dark matter halo, defining the boundary of
+        the line-of-sight integration. For extragalactic sources, this must
+        be the halo radius (~kpc), not the distance from the observer to the
+        source.
     """
 
     def __init__(self, geom, profile, distance, rmax, annihilation=True):
