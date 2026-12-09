@@ -24,8 +24,11 @@ __all__ = [
 class DMProfile(abc.ABC):
     """DMProfile model base class."""
 
+    DISTANCE_GC = 8.33 * u.kpc
+    """Distance from the Sun to the Galactic Center as given in reference 2."""
+
     LOCAL_DENSITY = 0.3 * u.GeV / (u.cm**3)
-    """Local dark matter density as given in reference 2"""
+    """Local dark matter density as given in reference 2."""
 
     def __call__(self, radius):
         """Call evaluate method of derived classes."""
@@ -38,22 +41,26 @@ class DMProfile(abc.ABC):
         except AttributeError:
             return f"<pre>{html.escape(str(self))}</pre>"
 
-    def scale_to_local_density(self, distance, local_density=None):
+    def scale_to_local_density(self, distance_gc=None, local_density=None):
         """Scale ``rho_s`` in place to match the local density.
 
         Parameters
         ----------
-        distance : `~astropy.units.Quantity`
-            Distance at which the profile is normalized to ``local_density``.
+        distance_gc : `~astropy.units.Quantity`, optional
+            Distance from the Sun to the Galactic Center. Default is 8.33 kpc
+            (class variable ``DISTANCE_GC``).
         local_density : `~astropy.units.Quantity`, optional
             Local dark matter density. Default is the solar neighborhood
             value (0.3 GeV/cm³ - class variable LOCAL_DENSITY).
         """
 
+        if distance_gc is None:
+            distance_gc = self.DISTANCE_GC
+
         if local_density is None:
             local_density = self.LOCAL_DENSITY
 
-        scale = (local_density / self(distance)).to_value("")
+        scale = (local_density / self(distance_gc)).to_value("")
         self.parameters["rho_s"].value *= scale
 
     def _eval_substitution(self, radius, separation, squared, distance):
