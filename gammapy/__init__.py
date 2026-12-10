@@ -33,7 +33,6 @@ the following sub-packages (e.g. `gammapy.makers`):
  stats        --- Statistics tools
  utils        --- Utility functions and classes
  visualization--- Visualisation functionalities
- workflow     --- Analysis workflow
 """
 
 __all__ = [
