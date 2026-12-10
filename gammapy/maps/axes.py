@@ -1246,7 +1246,7 @@ class MapAxis:
 
         Parameters
         ----------
-        format : {"ogip", "ogip-sherpa", "gtpsf"}
+        format : {"ogip", "ogip-sherpa", "gtpsf"}, optional
             Format specification. Default is "ogip".
 
         Returns
@@ -1303,7 +1303,7 @@ class MapAxis:
 
         Parameters
         ----------
-        format : {"ogip", "ogip-sherpa", "gtpsf"}
+        format : {"ogip", "ogip-sherpa", "gtpsf"}, optional
             Format specification. Default is "ogip".
 
         Returns
@@ -1333,7 +1333,7 @@ class MapAxis:
         ----------
         table : `~astropy.table.Table`
             Table.
-        format : {"ogip", "ogip-arf", "fgst-ccube", "fgst-template", "gadf", "gadf-dl3"}
+        format : {"ogip", "ogip-arf", "fgst-ccube", "fgst-template", "gadf", "gadf-dl3"}, optional
             Format specification. Default is "ogip".
         idx : int, optional
             Column index of the axis. Default is 0.
@@ -1476,7 +1476,7 @@ class MapAxis:
         ----------
         hdu : `~astropy.io.fits.BinTableHDU`
             Table HDU.
-        format : {"ogip", "ogip-arf", "fgst-ccube", "fgst-template"}
+        format : {"ogip", "ogip-arf", "fgst-ccube", "fgst-template"}, optional
             Format specification. Default is "ogip".
         idx : int, optional
             Column index of the axis. Default is 0.
@@ -1969,8 +1969,8 @@ class MapAxes(Sequence):
 
         Parameters
         ----------
-        format : {"gadf"}
-            Header format. Default is "gadf".
+        format : {"gadf"}, optional
+            Header format. Only "gadf" is currently supported.
 
         Returns
         -------
@@ -2038,7 +2038,7 @@ class MapAxes(Sequence):
 
         Parameters
         ----------
-        format : {"gadf", "fgst-ccube", "fgst-template"}
+        format : {"gadf", "fgst-ccube", "fgst-template"}, optional
             Format to use. Default is "gadf".
         hdu_bands : str, optional
             Name of the bands HDU to use. Default is None.
@@ -2073,7 +2073,7 @@ class MapAxes(Sequence):
         ----------
         hdu : `~astropy.io.fits.BinTableHDU`
             Bin table HDU.
-        format : {"gadf", "gadf-dl3", "fgst-ccube", "fgst-template", "fgst-bexcube", "ogip-arf"}
+        format : {"gadf", "gadf-dl3", "fgst-ccube", "fgst-template", "fgst-bexcube", "ogip-arf"}, optional
             Format to use. Default is "gadf".
 
 
@@ -2096,7 +2096,7 @@ class MapAxes(Sequence):
         ----------
         table : `~astropy.table.Table`
             Bin table HDU.
-        format : {"gadf", "gadf-dl3", "fgst-ccube", "fgst-template", "fgst-bexcube", "ogip-arf"}
+        format : {"gadf", "gadf-dl3", "fgst-ccube", "fgst-template", "fgst-bexcube", "ogip-arf"}, optional
             Format to use. Default is "gadf".
 
         Returns
@@ -3079,8 +3079,8 @@ class TimeMapAxis:
 
         Parameters
         ----------
-        format : {"ogip"}
-            Format specification. Default is "gadf".
+        format : {"gadf"}, optional
+            Format specification. Only "gadf" is currently supported.
         idx : int, optional
             Column index of the axis. Default is 0.
 
@@ -3233,8 +3233,8 @@ class LabelMapAxis:
 
         Parameters
         ----------
-        coord : `~astropy.time.Time`
-            Array of axis coordinate values.
+        coord : `~numpy.ndarray`
+            Array of axis label values.
 
         Returns
         -------

@@ -1117,7 +1117,7 @@ class Map(abc.ABC):
             ):
                 raise TypeError(
                     "Reprojection to 3d geom with non-identical axes is not supported for HpxGeom. "
-                    "Reproject to 2d geom first and then use inter_to_geom method."
+                    "Reproject to 2d geom first and then use interp_to_geom method."
                 )
         if isinstance(geom3d, RegionGeom):
             base_factor = (

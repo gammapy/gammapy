@@ -2,7 +2,7 @@ If you use Gammapy for work/research presented in a publication (whether
 directly, or as a dependency to another package), we recommend and encourage
 the following citation scheme (see also https://gammapy.org/acknowledging.html):
 - refer to the Gammapy paper as general citation: A&A, 678, A157 (2023) - the bibtex is given below,
-- AND cite the version of Gammapy used (e.g. see https://zenodo.org/records/17814297 for v2.0),
+- AND cite the version of Gammapy used (e.g. see https://zenodo.org/records/17814297 for v2.0)
 
 If possible, we propose to add the following acknowledgment in LaTeX:
 
@@ -22,7 +22,7 @@ Recommended BibTeX entry for the above citation:
         {Funk}, Stefan and {Giunti}, Luca and {Hinton}, Jim and {Jouvin}, L\'ea and {King}, Johannes and
         {Lefaucheur}, Julien and {Lemoine-Goumard}, Marianne and {Lenain}, Jean-Philippe and {L\'opez-Coto}, Rub\'en
         and {Mohrmann}, Lars and {Morcuende}, Daniel and {Panny}, Sebastian and {Regeard}, Maxime and {Saha}, Lab
-        and {Siejkowski}, Hubert and {Siemiginowska}, Aneta and {Sip"ocz}, Brigitta M. and {Unbehaun}, Tim
+        and {Siejkowski}, Hubert and {Siemiginowska}, Aneta and {Sip\H{o}cz}, Brigitta M. and {Unbehaun}, Tim
         and {van Eldik}, Christopher and {Vuillaume}, Thomas and {Zanin}, Roberta},
     title = {Gammapy: A Python package for gamma-ray astronomy},
     DOI= "10.1051/0004-6361/202346488",
