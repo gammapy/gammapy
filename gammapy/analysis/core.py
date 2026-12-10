@@ -113,6 +113,19 @@ class Analysis:
                 "Values for both parameters obs_ids and obs_file are not accepted."
             )
 
+        if self.datastore.obs_table is None:
+            if obs_settings.obs_cone.lon is not None:
+                raise ValueError(
+                    "Cone selection is not supported without an observation index table."
+                )
+            if len(obs_settings.obs_ids):
+                return list(obs_settings.obs_ids)
+            elif obs_settings.obs_file is not None:
+                path = make_path(obs_settings.obs_file)
+                return Table.read(path, format="ascii", data_start=0).columns[0].tolist()
+            else:
+                return self.datastore.obs_ids.tolist()
+
         # First select input list of observations from obs_table
         if len(obs_settings.obs_ids):
             selected_obs_table = self.datastore.obs_table.select_obs_id(

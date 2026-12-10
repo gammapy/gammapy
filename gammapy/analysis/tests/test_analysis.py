@@ -61,6 +61,61 @@ def test_get_observations_no_datastore():
         analysis.get_observations()
 
 
+def test_make_obs_table_selection_without_obs_table(tmp_path):
+    from gammapy.data import DataStore, HDUIndexTable
+
+    hdu_table = HDUIndexTable(
+        {
+            "OBS_ID": [101, 102, 103],
+            "HDU_TYPE": ["events", "events", "events"],
+            "HDU_CLASS": ["events", "events", "events"],
+            "FILE_DIR": [".", ".", "."],
+            "FILE_NAME": ["a.fits", "b.fits", "c.fits"],
+            "HDU_NAME": ["EVENTS", "EVENTS", "EVENTS"],
+        }
+    )
+    hdu_table.write(tmp_path / DataStore.DEFAULT_HDU_TABLE)
+
+    # All observations from hdu-index when no obs_ids or obs_file are given
+    config = AnalysisConfig()
+    config.observations.datastore = tmp_path
+    analysis = Analysis(config)
+    analysis._set_data_store()
+    assert analysis.datastore.obs_table is None
+    assert analysis._make_obs_table_selection() == [101, 102, 103]
+
+    # Explicit obs_ids selection without obs_table
+    config.observations.obs_ids = [101, 103]
+    analysis = Analysis(config)
+    analysis._set_data_store()
+    assert analysis._make_obs_table_selection() == [101, 103]
+
+    # obs_file selection without obs_table
+    obs_file = tmp_path / "obs_ids.txt"
+    obs_file.write_text("102\n103\n")
+    config = AnalysisConfig()
+    config.observations.datastore = tmp_path
+    config.observations.obs_file = obs_file
+    analysis = Analysis(config)
+    analysis._set_data_store()
+    assert analysis._make_obs_table_selection() == [102, 103]
+
+    # Cone selection without obs_table raises a clear ValueError
+    config = AnalysisConfig()
+    config.observations.datastore = tmp_path
+    config.observations.obs_ids = [101]
+    config.observations.obs_cone = {
+        "frame": "icrs",
+        "lon": "83d",
+        "lat": "22d",
+        "radius": "5d",
+    }
+    analysis = Analysis(config)
+    analysis._set_data_store()
+    with pytest.raises(ValueError, match="observation index table"):
+        analysis._make_obs_table_selection()
+
+
 @requires_data()
 def test_set_datastore_from_file(tmpdir):
     filename = "$GAMMAPY_DATA/hess-dl3-dr1/hdu-index.fits.gz"
