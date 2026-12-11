@@ -8,6 +8,7 @@ import astropy.units as u
 import numpy as np
 
 from gammapy.modeling import Parameter, Parameters
+from gammapy.utils.deprecation import deprecated_renamed_argument
 from gammapy.utils.integrate import trapz_loglog
 
 __all__ = [
@@ -35,6 +36,7 @@ class DMProfile(abc.ABC):
         except AttributeError:
             return f"<pre>{html.escape(str(self))}</pre>"
 
+    @deprecated_renamed_argument("distance", "distance_gc", "2.3")
     def scale_to_local_density(
         self, distance_gc="8.33 kpc", local_density="0.3 GeV cm-3"
     ):
