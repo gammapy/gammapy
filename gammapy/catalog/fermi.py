@@ -524,6 +524,8 @@ class SourceCatalogObject4FGL(SourceCatalogObjectFermiBase):
                     warnings.simplefilter("ignore", FITSFixedWarning)
                     model = TemplateSpatialModel.read(path / filename)
             elif morph_type == "2D Gaussian":
+                # 4FGL gives the 68% containment semi-axes of Gaussian sources
+                sigma = sigma / Gauss2DPDF().containment_radius(0.68)
                 model = GaussianSpatialModel(
                     lon_0=ra, lat_0=dec, sigma=sigma, e=e, phi=phi, frame="icrs"
                 )
@@ -912,6 +914,9 @@ class SourceCatalogObject3FGL(SourceCatalogObjectFermiBase):
                 )
                 model = TemplateSpatialModel.read(path / filename)
             elif morph_type == "2D Gaussian":
+                # The released 3FGL FITS Model_SemiMajor column contains
+                # 68% semi-axes, unlike the sigma values in the paper.
+                sigma = sigma / Gauss2DPDF().containment_radius(0.68)
                 model = GaussianSpatialModel(
                     lon_0=ra, lat_0=dec, sigma=sigma, e=e, phi=phi, frame="icrs"
                 )
@@ -1347,6 +1352,8 @@ class SourceCatalogObject3FHL(SourceCatalogObjectFermiBase):
                 )
                 model = TemplateSpatialModel.read(path / filename)
             elif morph_type == "RadialGauss":
+                # 3FHL gives the 68% containment semi-axes of Gaussian sources
+                sigma = sigma / Gauss2DPDF().containment_radius(0.68)
                 model = GaussianSpatialModel(
                     lon_0=ra, lat_0=dec, sigma=sigma, e=e, phi=phi, frame="icrs"
                 )
