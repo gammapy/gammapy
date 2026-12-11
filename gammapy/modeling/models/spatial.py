@@ -1132,7 +1132,7 @@ class ShellSpatialModel(SpatialModel):
             value[mask] = (value - np.sqrt(radius**2 - sep**2))[mask]
             value[sep > radius_out] = 0
 
-        return norm * value
+        return (norm * value).to("sr-1")
 
     def to_region(self, size_factor=1.0, **kwargs):
         """Model outline as a `~regions.CircleAnnulusSkyRegion`."""
@@ -1210,7 +1210,7 @@ class Shell2SpatialModel(SpatialModel):
             value[mask] = (value - np.sqrt(r_in**2 - sep**2))[mask]
             value[sep > r_0] = 0
 
-        return norm * value
+        return (norm * value).to("sr-1")
 
     def to_region(self, size_factor=1.0, **kwargs):
         """Model outline as a `~regions.CircleAnnulusSkyRegion`."""
