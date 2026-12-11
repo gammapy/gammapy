@@ -6,7 +6,7 @@ name: SonarQube quality gate
 
 on:
   schedule:
-    - cron: "0 3 * * 1"
+    - cron: "0 5 * * 5"  # Every Friday at 05:00 UTC
   push:
     tags:
       - 'v*'
@@ -15,6 +15,10 @@ on:
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   tests:
@@ -49,10 +53,8 @@ jobs:
         run: uv sync --extra all --extra test --extra cov
       - name: Get gammapy-data version
         id: gammapy-data-version
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          sha=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/gammapy/gammapy-data/commits/main | jq -er '.sha[0:7]')
+          sha=$(git ls-remote --exit-code https://github.com/gammapy/gammapy-data refs/heads/main | cut -c1-7)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Cache gammapy-datasets
         id: cache-gammapy-datasets
