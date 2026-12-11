@@ -1,0 +1,1 @@
+Fix `~gammapy.modeling.models.SineTemporalModel` integration by using cosine in the antiderivative.
