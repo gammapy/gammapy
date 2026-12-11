@@ -695,7 +695,7 @@ def test_observation_tstop_multiple_gti():
         reference_time="2000-01-01",
     )
 
-    obs = Observation.create(obs_id=1, gti=gti)
+    obs = Observation(obs_id=1, gti=gti)
 
     assert obs.tstop == gti.time_stop[-1]
     assert obs.tstop != gti.time_stop[0]
