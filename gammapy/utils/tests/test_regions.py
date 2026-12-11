@@ -118,8 +118,8 @@ def test_region_to_frame():
 def test_region_circle_to_ellipse():
     region = CircleSkyRegion(center=SkyCoord(20, 17, unit="deg"), radius=1.0 * u.deg)
     region_new = region_circle_to_ellipse(region)
-    assert_allclose(region_new.height, region.radius, rtol=1e-3)
-    assert_allclose(region_new.width, region.radius, rtol=1e-3)
+    assert_allclose(region_new.height, 2 * region.radius, rtol=1e-3)
+    assert_allclose(region_new.width, 2 * region.radius, rtol=1e-3)
     assert_allclose(region_new.angle, 0.0 * u.deg, rtol=1e-3)
 
 
