@@ -3,6 +3,7 @@ import pytest
 import numpy as np
 from numpy.testing import assert_allclose
 from gammapy.stats import CashCountsStatistic, WStatCountsStatistic
+from gammapy.stats.counts_statistic import CountsStatistic
 
 ref_array = np.ones((3, 2, 4))
 
@@ -60,7 +61,11 @@ values = [
     (10, 5, [17.696064]),
     (100, 23, [110.07206]),
     (1, 20, [-12.482807]),
+    (0, 1, [3.5]),
+    (0, 3, [1.5]),
+    (0, 10, [-5.5]),
     (5 * ref_array, 1 * ref_array, [13.98959]),
+    ([0, 1], [3, 3], [[1.5, 4.517193]]),
 ]
 
 
@@ -70,6 +75,24 @@ def test_cash_ul(n_on, mu_bkg, result):
     ul = stat.compute_upper_limit()
 
     assert_allclose(ul, result[0], atol=1e-5)
+
+
+@pytest.mark.parametrize("mu_bkg", [0.5, 1, 3, 10])
+@pytest.mark.parametrize("n_sigma", [1, 3])
+def test_cash_compute_upper_limit_zero_counts(mu_bkg, n_sigma):
+    # For n_on = 0 the upper limit is on the excess, so the background must be subtracted
+    stat = CashCountsStatistic(0, mu_bkg)
+    ul = stat.compute_upper_limit(n_sigma=n_sigma)
+
+    assert_allclose(ul, n_sigma**2 / 2 - mu_bkg)
+
+    # Same result as the generic numerical solver
+    generic = CountsStatistic.compute_upper_limit(stat, n_sigma=n_sigma)
+    assert_allclose(ul, generic, atol=1e-3)
+
+    # Going from one count to none must lower the upper limit
+    ul_one_count = CashCountsStatistic(1, mu_bkg).compute_upper_limit(n_sigma=n_sigma)
+    assert ul < ul_one_count
 
 
 values = [

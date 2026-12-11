@@ -352,7 +352,7 @@ class CashCountsStatistic(CountsStatistic):
             -on * (lambertw(-np.exp(-c / on - 1), k=-1).real + 1) + self.n_sig[mask]
         )
 
-        result[~mask] = c
+        result[~mask] = c + self.n_sig[~mask]
         return result
 
     def n_sig_matching_significance(self, significance):
