@@ -1,0 +1,1 @@
+Fix `~gammapy.data.Observation.tstop` to return the stop time of the last GTI when multiple GTIs are present.
