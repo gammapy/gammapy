@@ -294,7 +294,8 @@ class TestFermi4FGLObject:
         p = model.parameters
         assert_allclose(p["lon_0"].value, 94.309998)
         assert_allclose(p["lat_0"].value, 22.58)
-        assert_allclose(p["sigma"].value, 0.27)
+        # LAT_extended_sources_14years.tgz, IC443.xml: Sigma = 0.179 deg.
+        assert_allclose(p["sigma"].value, 0.179, rtol=2e-3)
 
         model = self.cat["4FGL J1443.0-6227e"].spatial_model()
         assert self.cat["4FGL J1443.0-6227e"].data_extended["version"] == 20
@@ -473,7 +474,8 @@ class TestFermi3FGLObject:
         p = model.parameters
         assert_allclose(p["lon_0"].value, 14.75)
         assert_allclose(p["lat_0"].value, -72.699997)
-        assert_allclose(p["sigma"].value, 1.35)
+        # Acero et al. (2015), Table 1, gives 0.9 deg for the SMC dispersion.
+        assert_allclose(p["sigma"].value, 0.9, atol=0.01)
 
         model = self.cat[955].spatial_model()
         assert "DiskSpatialModel" in model.tag
@@ -614,6 +616,12 @@ class TestFermi3FHLObject:
         assert_allclose(0.5 * pos_err.width.value, 0.035713, rtol=1e-4)
         assert_allclose(model.position.ra.value, pos_err.center.ra.value)
         assert_allclose(model.position.dec.value, pos_err.center.dec.value)
+
+    def test_spatial_model_gaussian(self):
+        model = self.cat["3FHL J0617.2+2234e"].spatial_model()  # IC 443
+        assert "GaussianSpatialModel" in model.tag
+        # The 3FHL XML gll_psch_v12.xml gives Sigma = 0.179 deg for IC 443.
+        assert_allclose(model.sigma.value, 0.179, rtol=2e-3)
 
     @pytest.mark.parametrize("ref", SOURCES_3FHL, ids=lambda _: _["name"])
     def test_sky_model(self, ref):
