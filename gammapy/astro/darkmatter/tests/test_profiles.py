@@ -18,8 +18,6 @@ dm_profiles = [
     profiles.MooreProfile,
 ]
 
-# Reference distance (solar neighborhood to GC) for tests requiring a normalization distance
-DISTANCE_REF = 8.33 * u.kpc
 # Reference distance for integral tests
 DISTANCE_INTEGRAL = 8.5 * u.kpc
 
@@ -37,8 +35,7 @@ def test_profile_instantiation(profile):
 
 @pytest.mark.parametrize("profile", dm_profiles)
 def test_profile_has_required_constants(profile):
-    """Test that all profiles have required class constants."""
-    assert hasattr(profile, "LOCAL_DENSITY")
+    """Test that all profiles have the required scale radius."""
     assert hasattr(profile, "DEFAULT_SCALE_RADIUS")
 
 
@@ -99,22 +96,24 @@ def test_integral_distance_valid_still_works(profile):
 
 @pytest.mark.parametrize("profile", dm_profiles)
 def test_profiles_scale_to_local_density(profile):
-    """Test scaling to local density with default local_density."""
+    """Test scaling to local density with default values."""
     p = profile()
-    p.scale_to_local_density(distance=DISTANCE_REF)
-    actual = p(DISTANCE_REF)
-    desired = p.LOCAL_DENSITY
+    p.scale_to_local_density()
+    actual = p(8.33 * u.kpc)
+    desired = 0.3 * u.GeV / u.cm**3
     assert_quantity_allclose(actual, desired)
 
 
 @pytest.mark.parametrize("profile", dm_profiles)
 def test_profiles_scale_to_local_density_custom(profile):
-    """Test scaling to local density with custom distance and local_density."""
+    """Test scaling with custom distance_gc and local_density."""
     p = profile()
-    custom_distance = 50 * u.kpc
-    custom_density = 0.1 * u.GeV / u.cm**3
-    p.scale_to_local_density(distance=custom_distance, local_density=custom_density)
-    actual = p(custom_distance)
+    custom_distance_gc = 8.5 * u.kpc
+    custom_density = 0.4 * u.GeV / u.cm**3
+    p.scale_to_local_density(
+        distance_gc=custom_distance_gc, local_density=custom_density
+    )
+    actual = p(custom_distance_gc)
     assert_quantity_allclose(actual, custom_density)
 
 
@@ -124,7 +123,7 @@ def test_profiles_scale_to_local_density_dsph(profile):
     p = profile()
     dsph_distance = 80 * u.kpc  # e.g. Sculptor dSph
     dsph_density = 0.5 * u.GeV / u.cm**3
-    p.scale_to_local_density(distance=dsph_distance, local_density=dsph_density)
+    p.scale_to_local_density(distance_gc=dsph_distance, local_density=dsph_density)
     actual = p(dsph_distance)
     assert_quantity_allclose(actual, dsph_density)
 

@@ -8,6 +8,7 @@ import astropy.units as u
 import numpy as np
 
 from gammapy.modeling import Parameter, Parameters
+from gammapy.utils.deprecation import deprecated_renamed_argument
 from gammapy.utils.integrate import trapz_loglog
 
 __all__ = [
@@ -24,9 +25,6 @@ __all__ = [
 class DMProfile(abc.ABC):
     """DMProfile model base class."""
 
-    LOCAL_DENSITY = 0.3 * u.GeV / (u.cm**3)
-    """Local dark matter density as given in reference 2"""
-
     def __call__(self, radius):
         """Call evaluate method of derived classes."""
         kwargs = {par.name: par.quantity for par in self.parameters}
@@ -38,22 +36,25 @@ class DMProfile(abc.ABC):
         except AttributeError:
             return f"<pre>{html.escape(str(self))}</pre>"
 
-    def scale_to_local_density(self, distance, local_density=None):
-        """Scale to local density.
+    @deprecated_renamed_argument("distance", "distance_gc", "2.3")
+    def scale_to_local_density(
+        self, distance_gc="8.33 kpc", local_density="0.3 GeV cm-3"
+    ):
+        """Normalize the profile to the local density by modifying ``rho_s``.
 
         Parameters
         ----------
-        distance : `~astropy.units.Quantity`
-            Distance at which the profile is normalized to ``local_density``.
+        distance_gc : `~astropy.units.Quantity`, optional
+            Distance from the Sun to the Galactic Center. Default is 8.33 kpc.
         local_density : `~astropy.units.Quantity`, optional
             Local dark matter density. Default is the solar neighborhood
-            value (0.3 GeV/cm³ - class variable LOCAL_DENSITY).
+            value of 0.3 GeV/cm³.
         """
 
-        if local_density is None:
-            local_density = self.LOCAL_DENSITY
+        distance_gc = u.Quantity(distance_gc).to("kpc")
+        local_density = u.Quantity(local_density).to("GeV cm-3")
 
-        scale = (local_density / self(distance)).to_value("")
+        scale = (local_density / self(distance_gc)).to_value("")
         self.parameters["rho_s"].value *= scale
 
     def _eval_substitution(self, radius, separation, squared, distance):
