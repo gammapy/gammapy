@@ -35,8 +35,7 @@ def test_profile_instantiation(profile):
 
 @pytest.mark.parametrize("profile", dm_profiles)
 def test_profile_has_required_constants(profile):
-    """Test that all profiles have required class constants."""
-    assert hasattr(profile, "LOCAL_DENSITY")
+    """Test that all profiles have the required scale radius."""
     assert hasattr(profile, "DEFAULT_SCALE_RADIUS")
 
 
@@ -100,8 +99,8 @@ def test_profiles_scale_to_local_density(profile):
     """Test scaling to local density with default values."""
     p = profile()
     p.scale_to_local_density()
-    actual = p(p.DISTANCE_GC)
-    desired = p.LOCAL_DENSITY
+    actual = p(8.33 * u.kpc)
+    desired = 0.3 * u.GeV / u.cm**3
     assert_quantity_allclose(actual, desired)
 
 
