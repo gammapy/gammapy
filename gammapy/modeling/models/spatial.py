@@ -1327,15 +1327,15 @@ class TemplateSpatialModel(SpatialModel):
         Map template.
     meta : dict, optional
         Meta information, meta['filename'] will be used for serialisation.
-    normalize : bool
-        Normalize the input map so that it integrates to unity.
-    interp_kwargs : dict
+    normalize : bool, optional
+        Normalize the input map so that it integrates to unity. Default is True.
+    interp_kwargs : dict, optional
         Interpolation keyword arguments passed to `gammapy.maps.Map.interp_by_coord`.
-        Default arguments are {'method': 'linear', 'fill_value': 0, "values_scale": "log"}.
-        For a `~gammapy.maps.HpxNDMap`, default arguments are {'method': 'linear'}.
-    filename : str
-        Name of the map file.
-    copy_data : bool
+        Default arguments are {'method': 'linear', 'fill_value': 0}.
+        For a `~gammapy.maps.WcsNDMap`, defaults also include {'values_scale': 'log'}.
+    filename : str, optional
+        Name of the map file. Default is None.
+    copy_data : bool, optional
         Create a deepcopy of the map data or directly use the original. Default is True.
         Use False to save memory in case of large maps.
     **kwargs : dict
