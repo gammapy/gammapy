@@ -549,7 +549,7 @@ def region_circle_to_ellipse(region):
         Elliptical region with same major and minor axis.
     """
     region_new = EllipseSkyRegion(
-        center=region.center, width=region.radius, height=region.radius
+        center=region.center, width=2 * region.radius, height=2 * region.radius
     )
     return region_new
 
