@@ -8,6 +8,7 @@ from astropy.io import fits
 from astropy.table import Table
 from astropy.time import Time
 from astropy.units import Quantity
+import matplotlib.pyplot as plt
 from gammapy.data import (
     DataStore,
     EventList,
@@ -85,6 +86,10 @@ def test_observation_peek(data_store):
 
     with mpl_plot_check():
         obs.peek()
+
+    with mpl_plot_check():
+        obs.peek(figsize=(12, 8))
+        assert_allclose(plt.gcf().get_size_inches(), (12, 8))
 
     obs_with_radmax = Observation.read(
         "$GAMMAPY_DATA/magic/rad_max/data/20131004_05029747_DL3_CrabNebula-W0.40+035.fits"
