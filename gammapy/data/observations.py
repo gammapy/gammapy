@@ -327,7 +327,7 @@ class Observation:
     @property
     def tstop(self):
         """Observation stop time as a `~astropy.time.Time` object."""
-        return self.gti.time_stop[0]
+        return self.gti.time_stop[-1]
 
     @property
     def tmid(self):
