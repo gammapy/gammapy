@@ -104,7 +104,7 @@ class WcsGeom(Geom, CacheInstanceMixin):
                 npix = (0, 0)
 
         if cdelt is None:
-            cdelt = tuple(np.abs(self.wcs.wcs.cdelt))
+            cdelt = tuple(proj_plane_pixel_scales(self.wcs))
 
         # Shape to use for WCS transformations
         wcs_shape = max([get_shape(t) for t in [npix, cdelt]])
