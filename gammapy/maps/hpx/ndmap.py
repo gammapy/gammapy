@@ -385,7 +385,7 @@ class HpxNDMap(HpxMap):
 
         if fill_value is not None:
             mask = ~self.geom.contains(coords)
-            values = np.where(mask | ~np.isfinite(values), fill_value, values)
+            values = np.where(mask, fill_value, values)
 
         return values
 
