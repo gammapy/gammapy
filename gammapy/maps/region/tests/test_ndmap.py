@@ -133,7 +133,7 @@ def test_region_nd_map_plot_label_axis():
 
 def test_label_axis_io(tmpdir):
     energy_axis = MapAxis.from_energy_bounds("1 TeV", "10 TeV", nbin=5)
-    label_axis = LabelMapAxis(labels=["dataset-1", "dataset-2"], name="dataset")
+    label_axis = LabelMapAxis(labels=["dataset-2", "dataset-1"], name="dataset")
 
     m = RegionNDMap.create(region=None, axes=[energy_axis, label_axis])
     m.data = np.arange(m.data.size).reshape((2, 5))
