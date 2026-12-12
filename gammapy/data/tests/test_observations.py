@@ -11,9 +11,11 @@ from astropy.units import Quantity
 from gammapy.data import (
     DataStore,
     EventList,
+    HDUIndexTable,
     Observation,
     ObservationFilter,
     Observations,
+    ObservationTable,
 )
 from gammapy.data.metadata import ObservationMetaData
 from gammapy.data.pointing import FixedPointingInfo
@@ -100,6 +102,18 @@ def test_observation_peek_single_hdu():
 
     with mpl_plot_check():
         obs_aeff_only.peek()
+
+
+@requires_data()
+def test_observation_peek_map_irfs():
+    data_path = "$GAMMAPY_DATA/hawc/crab_events_pass4/"
+    hdu_table = HDUIndexTable.read(data_path + "hdu-index-table-NN-Crab.fits.gz", hdu=6)
+    obs_table = ObservationTable.read(data_path + "obs-index-table-NN-Crab.fits.gz")
+    data_store = DataStore(hdu_table=hdu_table, obs_table=obs_table)
+    obs = data_store.get_observations()[0]
+
+    with mpl_plot_check():
+        obs.peek()
 
 
 @requires_data()

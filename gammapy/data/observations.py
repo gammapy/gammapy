@@ -15,7 +15,8 @@ from astropy.time import Time
 from astropy.units import Quantity
 from astropy.utils import lazyproperty
 import matplotlib.pyplot as plt
-from gammapy.irf import FoVAlignment
+from gammapy.irf import EDispKernelMap, FoVAlignment
+from gammapy.maps import Map
 from gammapy.utils.coordinates import FoVAltAzFrame, FoVICRSFrame
 from gammapy.utils.deprecation import GammapyDeprecationWarning
 from gammapy.utils.fits import LazyFitsData, earth_location_to_dict
@@ -471,6 +472,7 @@ class Observation:
           containment fractions
         * Rad max plot : radius of the directional cut (rad max) as a function of energy
 
+        IRFs stored as maps (e.g. for HAWC) are shown at the center of their map.
 
         Parameters
         ----------
@@ -501,23 +503,37 @@ class Observation:
 
         for idx, (ax, name) in enumerate(zip_longest(axes.flat, plot_hdus)):
             if name == "aeff":
-                self.aeff.plot(ax=ax)
-                ax.set_title("Effective area")
+                if isinstance(self.aeff, Map):
+                    center = self.aeff.geom.center_skydir
+                    self.aeff.to_region_nd_map(center).plot(ax=ax)
+                    ax.set_title("Exposure (at map center)")
+                else:
+                    self.aeff.plot(ax=ax)
+                    ax.set_title("Effective area")
 
             if name == "bkg":
                 bkg = self.bkg
-                if not bkg.has_offset_axis:
-                    bkg = bkg.to_2d()
-                bkg.plot(ax=ax)
-                ax.set_title("Background rate")
+                if isinstance(bkg, Map):
+                    bkg.to_region_nd_map(bkg.geom.center_skydir).plot(ax=ax)
+                    ax.set_title("Background (at map center)")
+                else:
+                    if not bkg.has_offset_axis:
+                        bkg = bkg.to_2d()
+                    bkg.plot(ax=ax)
+                    ax.set_title("Background rate")
 
             if name == "psf":
                 self.psf.plot_containment_radius_vs_energy(ax=ax)
                 ax.set_title("Point spread function")
 
             if name == "edisp":
-                self.edisp.plot_bias(ax=ax, add_cbar=True)
-                ax.set_title("Energy dispersion")
+                if isinstance(self.edisp, EDispKernelMap):
+                    kernel = self.edisp.get_edisp_kernel()
+                    kernel.plot_matrix(ax=ax, add_cbar=True)
+                    ax.set_title("Energy dispersion (at map center)")
+                else:
+                    self.edisp.plot_bias(ax=ax, add_cbar=True)
+                    ax.set_title("Energy dispersion")
 
             if name == "rad_max":
                 self.rad_max.plot_rad_max_vs_energy(ax=ax)
