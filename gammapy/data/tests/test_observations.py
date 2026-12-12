@@ -91,6 +91,18 @@ def test_observation_peek(data_store):
 
 
 @requires_data()
+def test_observation_peek_single_hdu():
+    obs = Observation.read(
+        "$GAMMAPY_DATA/hess-dl3-dr1/data/hess_dl3_dr1_obs_id_023523.fits.gz"
+    )
+    obs_aeff_only = Observation(aeff=obs.aeff)
+    assert obs_aeff_only.available_hdus == ["aeff"]
+
+    with mpl_plot_check():
+        obs_aeff_only.peek()
+
+
+@requires_data()
 @pytest.mark.parametrize(
     "time_interval, expected_times",
     [

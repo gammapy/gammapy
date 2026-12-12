@@ -457,7 +457,7 @@ class Observation:
         checker = ObservationChecker(self)
         return checker.run(checks=checks)
 
-    def peek(self, figsize=(15, 10)):
+    def peek(self, figsize=None):
         """Quick-look plots in a few panels.
 
         This method creates a figure displaying the available events and IRFs.
@@ -475,7 +475,7 @@ class Observation:
         Parameters
         ----------
         figsize : tuple, optional
-            Figure size. Default is (15, 10).
+            Figure size. Default is None, e.g. (15, 10) for a grid of 2 rows and 3 columns.
         """
         plottable_hds = ["events", "aeff", "psf", "edisp", "bkg", "rad_max"]
 
@@ -483,14 +483,20 @@ class Observation:
         plot_hdus.sort()
 
         n_irfs = len(plot_hdus)
-        nrows = n_irfs // 2
-        ncols = 2 + n_irfs % 2
+        if n_irfs == 1:
+            nrows, ncols = 1, 1
+        else:
+            nrows = n_irfs // 2
+            ncols = 2 + n_irfs % 2
+
+        if figsize is None:
+            figsize = (5 * ncols, 5 * nrows)
 
         fig, axes = plt.subplots(
             nrows=nrows,
             ncols=ncols,
             figsize=figsize,
-            gridspec_kw={"wspace": 0.3, "hspace": 0.3},
+            squeeze=False,
         )
 
         for idx, (ax, name) in enumerate(zip_longest(axes.flat, plot_hdus)):
@@ -526,6 +532,8 @@ class Observation:
 
             if name is None:
                 ax.set_visible(False)
+
+        fig.tight_layout()
 
     def select_time(self, time_interval, inverted=False):
         """Select a time interval of the observation.
