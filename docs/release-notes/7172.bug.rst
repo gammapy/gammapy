@@ -1,0 +1,1 @@
+Fix map read from a CD-matrix header
