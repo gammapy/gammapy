@@ -1,0 +1,1 @@
+Modify `~gammapy.modeling.Parameters.prior_stat_sum()` to count only once the prior of shared parameters.

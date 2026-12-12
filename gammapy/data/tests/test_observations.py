@@ -16,7 +16,9 @@ from gammapy.data import (
     ObservationFilter,
     Observations,
     ObservationTable,
+    GTI,
 )
+
 from gammapy.data.metadata import ObservationMetaData
 from gammapy.data.pointing import FixedPointingInfo
 from gammapy.data.utils import get_irfs_features
@@ -710,3 +712,16 @@ def test_observations_getitem(data_store):
     obs_2 = obs_1[np.array([])]
     assert len(obs_2) == 0
     assert isinstance(obs_2, Observations)
+
+
+def test_observation_tstop_multiple_gti():
+    gti = GTI.create(
+        start=[0, 100, 200] * u.s,
+        stop=[50, 150, 250] * u.s,
+        reference_time="2000-01-01",
+    )
+
+    obs = Observation(obs_id=1, gti=gti)
+
+    assert obs.tstop == gti.time_stop[-1]
+    assert obs.tstop != gti.time_stop[0]

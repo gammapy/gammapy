@@ -7,6 +7,7 @@ from scipy.stats import norm
 from gammapy.modeling import Parameter
 from gammapy.modeling.models import (
     PRIOR_REGISTRY,
+    FoVBackgroundModel,
     GaussianPrior,
     GeneralizedGaussianPrior,
     Model,
@@ -320,3 +321,15 @@ def test_samples_prior_serialization_roundtrip():
         rtol=0,
         atol=1e-10,
     )
+
+
+def test_prior_single_counting_shared_parameter():
+    bkg1 = FoVBackgroundModel(dataset_name="d1")
+    bkg2 = FoVBackgroundModel(dataset_name="d2")
+
+    bkg2.spectral_model.norm = bkg1.spectral_model.norm
+    bkg1.spectral_model.norm.prior = GaussianPrior(mu=1, sigma=0.1)
+    bkg1.spectral_model.norm.value = 1.2
+
+    stat_sum = Models([bkg1, bkg2]).parameters.prior_stat_sum()
+    assert_allclose(stat_sum, 1.2327, atol=1e-4)
