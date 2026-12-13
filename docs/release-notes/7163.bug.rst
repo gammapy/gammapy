@@ -1,0 +1,1 @@
+Fix `~gammapy.modeling.models.DiskSpatialModel.from_region` for `~regions.CircleSkyRegion`, which previously created a disk with half the circle's radius.
