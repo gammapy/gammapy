@@ -1,1 +1,1 @@
-Fix map read from a CD-matrix header
+Fix `~gammapy.maps.WcsGeom` creation from a WCS with a CD-matrix header
