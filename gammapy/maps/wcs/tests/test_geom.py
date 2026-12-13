@@ -8,12 +8,15 @@ import astropy.units as u
 from astropy.coordinates import Angle, SkyCoord
 from astropy.io import fits
 from astropy.time import Time
+from astropy.wcs import WCS
 from regions import CircleSkyRegion, PointSkyRegion
 from gammapy.maps import Map, MapAxis, TimeMapAxis, WcsGeom
 from gammapy.maps.utils import _check_binsz, _check_width
 from gammapy.utils.scripts import make_path
 from gammapy.utils.testing import requires_data, requires_dependency
 import gammapy.utils.cache as cache
+from astropy.wcs.utils import proj_plane_pixel_scales
+
 
 axes1 = [MapAxis(np.logspace(0.0, 3.0, 3), interp="log", name="energy")]
 axes2 = [
@@ -790,3 +793,64 @@ def test_wcsgeom_wcsshape_roundtrip(monkeypatch):
         Map.from_hdulist(hdulist)
 
     assert os.environ["BAD"] == "0"
+
+
+def test_wcs_map_cd_matrix():
+    binsz = 0.1
+    npix = 10
+    angle = np.deg2rad(30)
+
+    header = fits.Header()
+    header["NAXIS"] = 2
+    header["NAXIS1"] = npix
+    header["NAXIS2"] = npix
+    header["CTYPE1"] = "RA---TAN"
+    header["CTYPE2"] = "DEC--TAN"
+    header["CRPIX1"] = 5.5
+    header["CRPIX2"] = 5.5
+    header["CRVAL1"] = 83.0
+    header["CRVAL2"] = 22.0
+
+    header["CD1_1"] = -binsz * np.cos(angle)
+    header["CD1_2"] = binsz * np.sin(angle)
+    header["CD2_1"] = binsz * np.sin(angle)
+    header["CD2_2"] = binsz * np.cos(angle)
+
+    wcs = WCS(header)
+    geom = WcsGeom(wcs)
+
+    assert geom.wcs.wcs.has_cd()
+
+    # Pixel scales
+    assert_allclose(
+        proj_plane_pixel_scales(geom.wcs),
+        [binsz, binsz],
+    )
+
+    # Width
+    assert_allclose(
+        geom.width.to_value("deg").squeeze(),
+        [npix * binsz, npix * binsz],
+    )
+
+    # Pixel area
+    assert_allclose(
+        geom.pixel_area,
+        binsz**2,
+        rtol=1e-3,
+    )
+
+    # All-sky flag
+    assert not geom.is_allsky
+
+    # Resampling to the same pixel size
+    geom_new = geom.to_binsz(binsz / 2.0)
+
+    assert_allclose(
+        geom_new.width.to_value("deg"),
+        geom.width.to_value("deg"),
+    )
+    assert_allclose(
+        np.abs(geom_new.pixel_scales.to_value("deg")) * 2.0,
+        [binsz, binsz],
+    )
