@@ -16,7 +16,6 @@ from gammapy.utils.scripts import make_path
 from gammapy.utils.testing import requires_data, requires_dependency
 import gammapy.utils.cache as cache
 from astropy.wcs.utils import proj_plane_pixel_scales
-from gammapy.maps import WcsNDMap
 
 
 axes1 = [MapAxis(np.logspace(0.0, 3.0, 3), interp="log", name="energy")]
