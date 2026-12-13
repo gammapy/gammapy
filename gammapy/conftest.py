@@ -19,9 +19,6 @@ from gammapy.modeling.models import (
     SkyModel,
 )
 
-# TODO: activate this again and handle deprecations in the code
-# enable_deprecations_as_exceptions(warnings_to_ignore_entire_module=["iminuit", "naima"])
-
 
 def pytest_configure(config):
     """Print some info ..."""
