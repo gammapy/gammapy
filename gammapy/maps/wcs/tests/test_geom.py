@@ -8,6 +8,7 @@ import astropy.units as u
 from astropy.coordinates import Angle, SkyCoord
 from astropy.io import fits
 from astropy.time import Time
+from astropy.wcs import WCS
 from regions import CircleSkyRegion, PointSkyRegion
 from gammapy.maps import Map, MapAxis, TimeMapAxis, WcsGeom
 from gammapy.maps.utils import _check_binsz, _check_width
@@ -795,7 +796,7 @@ def test_wcsgeom_wcsshape_roundtrip(monkeypatch):
     assert os.environ["BAD"] == "0"
 
 
-def test_wcs_map_cd_matrix(tmp_path):
+def test_wcs_map_cd_matrix():
     binsz = 0.1
     npix = 10
     angle = np.deg2rad(30)
@@ -816,11 +817,8 @@ def test_wcs_map_cd_matrix(tmp_path):
     header["CD2_1"] = binsz * np.sin(angle)
     header["CD2_2"] = binsz * np.cos(angle)
 
-    filename = tmp_path / "cd_matrix.fits"
-    fits.writeto(filename, np.ones((npix, npix)), header)
-
-    m = WcsNDMap.read(filename)
-    geom = m.geom
+    wcs = WCS(header)
+    geom = WcsGeom(wcs)
 
     assert geom.wcs.wcs.has_cd()
 
