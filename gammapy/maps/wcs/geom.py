@@ -763,7 +763,7 @@ class WcsGeom(Geom, CacheInstanceMixin):
         else:
             if not self.is_regular:
                 raise NotImplementedError(
-                    "Upsampling in non-spatial axes not supported for irregular geometries"
+                    "Downsampling in non-spatial axes not supported for irregular geometries"
                 )
             axes = self.axes.downsample(factor=factor, axis_name=axis_name)
             return self._init_copy(axes=axes)
@@ -1045,7 +1045,7 @@ class WcsGeom(Geom, CacheInstanceMixin):
 
         Returns
         -------
-        map : `~gammapy.maps.WcsNDMap` of boolean type
+        map : `~gammapy.maps.WcsNDMap`
             Weights region mask.
         """
         geom = self.upsample(factor=oversampling_factor)
@@ -1147,7 +1147,7 @@ class WcsGeom(Geom, CacheInstanceMixin):
         Returns
         -------
         geom : `WcsGeom`
-            Geometry with odd number of pixels.
+            Geometry with even number of pixels.
         """
         width = self.width.max()
         binsz = self.pixel_scales.max()
@@ -1187,7 +1187,7 @@ class WcsGeom(Geom, CacheInstanceMixin):
         return self.wcs.wcs.compare(other.wcs.wcs, cmp=2, tolerance=tolerance)
 
     def is_allclose(self, other, rtol_axes=1e-6, atol_axes=1e-6, rtol_wcs=1e-6):
-        """Compare two data IRFs for equivalency.
+        """Check whether two WcsGeom objects are equivalent within specified tolerances.
 
         Parameters
         ----------
@@ -1197,7 +1197,7 @@ class WcsGeom(Geom, CacheInstanceMixin):
             Relative tolerance for the axes comparison.
             Default is 1e-6.
         atol_axes : float, optional
-            Relative tolerance for the axes comparison.
+            Absolute tolerance for the axes comparison.
             Default is 1e-6.
         rtol_wcs : float, optional
             Relative tolerance for the WCS comparison.

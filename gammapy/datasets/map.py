@@ -2713,7 +2713,7 @@ class MapDatasetOnOff(MapDataset):
             return self.acceptance_off.geom
         else:
             raise ValueError(
-                "Either 'counts', 'counts_off', 'acceptance' or 'acceptance_of' must be defined."
+                "Either 'counts', 'counts_off', 'acceptance' or 'acceptance_off' must be defined."
             )
 
     @property
