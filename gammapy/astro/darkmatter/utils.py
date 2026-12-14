@@ -28,14 +28,15 @@ class JFactory:
     distance : `~astropy.units.Quantity`
         Distance from the observer to the dark matter halo center,
         used to compute the line-of-sight integration geometry.
-    annihilation : `~astropy.units.Quantity`, optional
-        Decay or annihilation. Default is True.
+    annihilation : bool, optional
+        Decay or annihilation.
+        If set to True, compute J-factors, else compute D-factor (decay).
+        Default is True.
     rmax : `~astropy.units.Quantity`
-        Physical size of the dark matter halo (upper limit of the
-        line-of-sight integral). For extragalactic sources, this should
-        be set to the halo radius (~kpc), **not** the distance to the
-        source. Defaults to ``distance`` for backward compatibility,
-        which is only appropriate for Galactic sources.
+        Physical radius of the dark matter halo, defining the boundary of
+        the line-of-sight integration. For extragalactic sources, this must
+        be the halo radius (~kpc), not the distance from the observer to the
+        source.
     """
 
     def __init__(self, geom, profile, distance, rmax, annihilation=True):

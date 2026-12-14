@@ -279,12 +279,13 @@ def test_disk_from_region():
     region = CircleSkyRegion(center=region.center, radius=1.0 * u.deg)
     disk = DiskSpatialModel.from_region(region)
     assert_allclose(disk.parameters["e"].value, 0.0, rtol=1e-2, atol=1e-6)
+    assert_allclose(disk.parameters["r_0"].quantity, 1.0 * u.deg, rtol=1e-3)
     assert_allclose(disk.parameters["lon_0"].value, 20, rtol=1e-2)
     assert disk.frame == "galactic"
 
     geom = WcsGeom.create(skydir=center, npix=(10, 10), binsz=0.3)
     res = disk.evaluate_geom(geom)
-    assert_allclose(np.sum(res.value), 50157.904662)
+    assert_allclose(np.sum(res.value), 33439.23974)
 
     region = PointSkyRegion(center=region.center)
     with pytest.raises(ValueError):
@@ -312,7 +313,7 @@ def test_sky_shell():
     lon = [1, 2, 4] * u.deg
     lat = 45 * u.deg
     val = model(lon, lat)
-    assert val.unit == "deg-2"
+    assert val.unit == "sr-1"
     desired = [55.979449, 57.831651, 94.919895]
     assert_allclose(val.to_value("sr-1"), desired)
     radius = model.evaluation_radius
@@ -329,7 +330,7 @@ def test_sky_shell2():
     lon = [1, 2, 4] * u.deg
     lat = 45 * u.deg
     val = model(lon, lat)
-    assert val.unit == "deg-2"
+    assert val.unit == "sr-1"
     desired = [55.979449, 57.831651, 94.919895]
     assert_allclose(val.to_value("sr-1"), desired)
     radius = model.evaluation_radius

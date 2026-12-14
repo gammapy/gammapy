@@ -18,7 +18,7 @@ def check_tutorials_setup(download_datasets_path="./gammapy-data"):
     """
     if "GAMMAPY_DATA" not in os.environ:
         log.info(
-            "Missing example datasets, downloading to {download_datasets_path} now..."
+            f"Missing example datasets, downloading to {download_datasets_path} now..."
         )
         cli_download_datasets.callback(out=download_datasets_path, release=RELEASE)
         os.environ["GAMMAPY_DATA"] = download_datasets_path

@@ -650,6 +650,8 @@ class Geom(abc.ABC):
 
         Parameters
         ----------
+        axis_name : str
+            Name of axis along which a mask is defined.
         edge_min, edge_max : `~astropy.units.Quantity` or float
             Bounds of the mask. `~astropy.units.Quantity` which unit must be consistent with the axis.
         round_to_edge: bool, optional
