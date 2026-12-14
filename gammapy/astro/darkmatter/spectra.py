@@ -317,6 +317,7 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
         *args
             Additional template axis coordinates required by the parent
             `~gammapy.modeling.models.TemplateNDSpectralModel.evaluate`.
+            If not given, the model's ``mDM`` is used as mass by default.
         Returns
         -------
         dN_dE : `~astropy.units.Quantity`
