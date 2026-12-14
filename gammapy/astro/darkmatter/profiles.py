@@ -93,14 +93,12 @@ class DMProfile(abc.ABC):
         if distance is None:
             raise TypeError("integral() missing required argument: 'distance'")
 
-        ndecade_value = 10000 if ndecade is None else ndecade
-
         integral = self.integrate_spectrum_separation(
             self._eval_substitution,
             rmin,
             rmax,
             separation,
-            ndecade_value,
+            ndecade,
             squared,
             distance,
         )
