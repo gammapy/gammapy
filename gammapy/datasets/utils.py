@@ -171,59 +171,94 @@ def split_dataset(dataset, width, margin, split_template_models=True):
     ...     dataset, width=width, margin=margin, split_template_models=True
     ... )
     """
-    if margin >= width / 2.0:
-        raise ValueError("margin should be lower than width/2.")
+    if margin >= width / 2:
+        raise ValueError("margin must be lower than width / 2.")
 
     geom = dataset.counts.geom.to_image()
+
     pixel_width = np.ceil((width / geom.pixel_scales).to_value("")).astype(int)
 
-    ilon = range(0, geom.data_shape[1], pixel_width[1])
-    ilat = range(0, geom.data_shape[0], pixel_width[0])
+    margin_width = np.ceil((margin / geom.pixel_scales).to_value("")).astype(int)
+
+    ny, nx = geom.data_shape
+    py, px = pixel_width
+    my, mx = margin_width
+
+    if nx <= 2 * mx or ny <= 2 * my:
+        raise ValueError("The margin is too large for the dataset geometry.")
 
     datasets = Datasets()
+
+    ilon = range(mx, nx - mx, px)
+    ilat = range(my, ny - my, py)
+
     for il in ilon:
         for ib in ilat:
-            l, b = geom.pix_to_coord((il, ib))
-            cutout_kwargs = dict(
-                position=SkyCoord(l, b, frame=geom.frame), width=width + 2 * margin
+            il_max = min(il + px, nx - mx)
+            ib_max = min(ib + py, ny - my)
+
+            # Centre the cutout on the fit region
+            il_center = (il + il_max - 1) / 2
+            ib_center = (ib + ib_max - 1) / 2
+
+            lon, lat = geom.pix_to_coord((il_center, ib_center))
+
+            tile_width = u.Quantity(
+                [
+                    (il_max - il) * geom.pixel_scales[1],
+                    (ib_max - ib) * geom.pixel_scales[0],
+                ]
             )
+
+            cutout_kwargs = dict(
+                position=SkyCoord(lon, lat, frame=geom.frame),
+                width=tile_width + 2 * margin,
+            )
+
             d = dataset.cutout(**cutout_kwargs)
 
-            # apply mask
             geom_cut = d.counts.geom
             geom_cut_image = geom_cut.to_image()
+
             ilgrid, ibgrid = np.meshgrid(
-                range(geom_cut_image.data_shape[1]), range(geom_cut_image.data_shape[0])
+                np.arange(geom_cut_image.data_shape[1]),
+                np.arange(geom_cut_image.data_shape[0]),
             )
-            il_cut, ib_cut = geom_cut_image.coord_to_pix((l, b))
-            mask = (ilgrid >= il_cut - pixel_width[1] / 2.0) & (
-                ibgrid >= ib_cut - pixel_width[0] / 2.0
+
+            lon_cut, lat_cut = geom_cut_image.pix_to_coord((ilgrid, ibgrid))
+
+            il_orig, ib_orig = geom.coord_to_pix((lon_cut, lat_cut))
+
+            il_orig = np.rint(il_orig).astype(int)
+            ib_orig = np.rint(ib_orig).astype(int)
+
+            mask = (
+                (il_orig >= il)
+                & (il_orig < il_max)
+                & (ib_orig >= ib)
+                & (ib_orig < ib_max)
             )
-            if il == ilon[-1]:
-                mask &= ilgrid <= il_cut + pixel_width[1] / 2.0
-            else:
-                mask &= ilgrid < il_cut + pixel_width[1] / 2.0
 
-            if ib == ilat[-1]:
-                mask &= ibgrid <= ib_cut + pixel_width[0] / 2.0
-            else:
-                mask &= ibgrid < ib_cut + pixel_width[0] / 2.0
-            mask = np.expand_dims(mask, 0)
-            mask = np.repeat(mask, geom_cut.data_shape[0], axis=0)
-            d.mask_fit = Map.from_geom(geom_cut, data=mask)
-            if dataset.mask_fit is not None:
-                d.mask_fit &= dataset.mask_fit.interp_to_geom(
-                    geom_cut, method="nearest"
-                )
+            mask = np.broadcast_to(mask, geom_cut.data_shape).copy()
 
-            # template models cutout (should limit memory usage in parallel)
+            mask_fit = Map.from_geom(geom_cut, data=mask)
+
+            if d.mask_fit is not None:
+                mask_fit &= d.mask_fit
+
+            d.mask_fit = mask_fit
+
             if split_template_models:
                 d.models = cutout_template_models(
-                    dataset.models, cutout_kwargs, [d.name]
+                    dataset.models,
+                    cutout_kwargs,
+                    [d.name],
                 )
             else:
                 d.models = dataset.models
+
             datasets.append(d)
+
     return datasets
 
 

@@ -81,7 +81,7 @@ def test_dataset_split():
     margin = 1 * u.deg
 
     datasets = split_dataset(dataset, width, margin)
-    assert len(datasets) == 15
+    assert len(datasets) == 10
     assert len(datasets.models) == 0
 
     datasets = split_dataset(dataset, width, margin, split_template_models=False)
@@ -94,31 +94,74 @@ def test_dataset_split():
     dataset.models = Models([diffuse_iem])
 
     datasets = split_dataset(dataset, width, margin, split_template_models=False)
-    assert len(datasets) == 15
+    assert len(datasets) == 10
     assert len(datasets.models) == 1
     assert datasets.models[0].name == "diffuse-iem"
 
     datasets = split_dataset(
         dataset, width=width, margin=margin, split_template_models=True
     )
+
+    assert len(datasets) == 10
     assert len(datasets.models) == len(datasets)
     assert len(datasets.parameters.free_parameters) == 1
     assert "diffuse-iem" in datasets.models[0].name
-    assert (
-        datasets[7].models[0].spatial_model.map.geom.width[0][0] == width + 2 * margin
-    )
-    assert (
-        datasets[7].models[0].spatial_model.map.geom.width[1][0] == width + 2 * margin
-    )
 
-    geom = dataset.counts.geom
-    pixel_width = np.ceil((width / geom.pixel_scales).to_value("")).astype(int)
+    geom = dataset.counts.geom.to_image()
+
     margin_width = np.ceil((margin / geom.pixel_scales).to_value("")).astype(int)
 
-    assert datasets[7].mask_fit.data[0, :, :].sum() == np.prod(pixel_width)
-    assert (~datasets[7].mask_fit.data[0, :, :]).sum() == np.prod(
-        pixel_width + 2 * margin_width
-    ) - np.prod(pixel_width)
+    # Check template model cutouts
+    for d in datasets:
+        assert len(d.models) == 1
+        assert "diffuse-iem" in d.models[0].name
+
+        template_geom = d.models[0].spatial_model.map.geom
+
+        assert np.all(np.array(template_geom.data_shape) > 0)
+
+        assert np.all(
+            template_geom.width.to_value("deg")
+            <= template_diffuse.map.geom.width.to_value("deg")
+        )
+
+    # Check that fit regions form an exact partition
+    coverage = np.zeros(geom.data_shape, dtype=int)
+
+    for d in datasets:
+        mask = d.mask_fit.data[0]
+
+        assert mask.dtype == bool
+        assert mask.any()
+
+        geom_cut = d.mask_fit.geom.to_image()
+
+        yy, xx = np.nonzero(mask)
+        lon, lat = geom_cut.pix_to_coord((xx, yy))
+        x, y = geom.coord_to_pix((lon, lat))
+
+        assert_allclose(x, np.rint(x), atol=1e-4)
+        assert_allclose(y, np.rint(y), atol=1e-4)
+
+        x = np.rint(x).astype(int)
+        y = np.rint(y).astype(int)
+
+        valid = (
+            (x >= 0) & (x < geom.data_shape[1]) & (y >= 0) & (y < geom.data_shape[0])
+        )
+
+        np.add.at(coverage, (y[valid], x[valid]), 1)
+
+    my, mx = margin_width
+    ny, nx = geom.data_shape
+
+    expected = np.zeros(geom.data_shape, dtype=int)
+    expected[my : ny - my, mx : nx - mx] = 1
+
+    if dataset.mask_fit is not None:
+        expected *= dataset.mask_fit.data[0].astype(int)
+
+    assert_allclose(coverage, expected)
 
 
 @requires_data()
