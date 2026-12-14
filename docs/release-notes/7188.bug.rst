@@ -1,0 +1,1 @@
+Fix ``~gammapy.astro.darkmatter.spectra.ContinuumPrimaryFlux.evaluate`` to use the mass passed in ``args`` instead of always using the model's ``mDM``.
