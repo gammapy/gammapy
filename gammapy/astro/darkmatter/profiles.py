@@ -65,7 +65,7 @@ class DMProfile(abc.ABC):
             / np.sqrt(radius**2 - (distance * np.sin(separation)) ** 2)
         )
 
-    def integral(self, rmin, rmax, separation, ndecade, squared=True, distance=None):
+    def integral(self, rmin, rmax, separation, ndecade=10000, squared=True, distance=None):
         r"""Integrate dark matter profile numerically.
 
         .. math::
