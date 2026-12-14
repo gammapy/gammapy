@@ -316,20 +316,19 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
             Energy values (array-like) at which to evaluate the spectrum.
         *args
             Additional template axis coordinates required by the parent
-            `~gammapy.modeling.models.TemplateNDSpectralModel.evaluate`
-            (the current ``mDM`` value is appended automatically).
-
+            `~gammapy.modeling.models.TemplateNDSpectralModel.evaluate`.
         Returns
         -------
         dN_dE : `~astropy.units.Quantity`
             Differential photon yield per unit energy.
         """
-        args = list(args)
-        args.append(self.mDM)
+        names = self.default_parameters.names
+        values = dict(zip(names, args))
+        values.setdefault("mass", self.mDM)
 
-        log10x = np.log10(energy / self.mDM)
+        log10x = np.log10(energy / values["mass"])
 
-        dN_dlogx = super().evaluate(log10x, *args)
+        dN_dlogx = super().evaluate(log10x, *[values[name] for name in names])
         dN_dE = dN_dlogx / (energy * np.log(10))
         return dN_dE
 
