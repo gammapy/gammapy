@@ -1083,27 +1083,81 @@ def _toy_spectrum_dataset():
 
 
 @pytest.mark.parametrize(
-    "primary_flux",
+    ("primary_flux", "n_expected"),
     [
-        MonochromaticPrimaryFlux(mDM=1 * u.TeV),
-        VIBPrimaryFlux(mDM=1 * u.TeV),
-        BoxPrimaryFlux(mDM=1 * u.TeV, mPhi=[300] * u.GeV),
+        (MonochromaticPrimaryFlux(mDM=1 * u.TeV), 2),
+        (MonochromaticPrimaryFlux(mDM=1 * u.TeV, sigma_rel=1e-4), 2),
+        (
+            MonochromaticPrimaryFlux(mDM=1 * u.TeV, counterpart_mass=91.1876 * u.GeV),
+            1,
+        ),
+        (BoxPrimaryFlux(mDM=1 * u.TeV, mPhi=[990] * u.GeV), 4),
     ],
 )
-def test_line_primary_flux_npred(primary_flux):
-    """npred is finite, positive, and only appears below mDM (plus resolution)."""
+def test_line_primary_flux_photon_number(primary_flux, n_expected):
+    """Integrating over true-energy bins wider than the line keeps all photons."""
+    edges = _toy_spectrum_dataset().exposure.geom.axes["energy_true"].edges
+    n_photons = primary_flux.integral(edges[:-1], edges[1:]).sum()
+    assert_allclose(n_photons.to_value(""), n_expected, rtol=1e-6)
+
+
+def test_monochromatic_npred_normalization():
+    """npred of a gamma-gamma line matches exposure x 2 photons x prefactor."""
     dataset = _toy_spectrum_dataset()
+    factor = 3.41e19 * u.Unit("GeV2 cm-5")
+    model = DarkMatterSpectralModel(
+        mDM=1 * u.TeV,
+        channel=None,
+        primary_flux=MonochromaticPrimaryFlux(mDM=1 * u.TeV),
+        factor=factor,
+    )
+    dataset.models = [SkyModel(spectral_model=model, name="dm")]
+
+    flux = (
+        2
+        * factor
+        * model.THERMAL_RELIC_CROSS_SECTION
+        / (model.k * model.mDM**2 * 4 * np.pi)
+    )
+    exposure = dataset.exposure.quantity.max()
+    expected = (flux * exposure).to_value("")
+
+    assert_allclose(dataset.npred().data.sum(), expected, rtol=1e-3)
+
+
+@pytest.mark.parametrize(
+    ("primary_flux", "n_photons"),
+    [
+        (MonochromaticPrimaryFlux(mDM=1 * u.TeV), 2),
+        (VIBPrimaryFlux(mDM=1 * u.TeV), 1),
+        (BoxPrimaryFlux(mDM=1 * u.TeV, mPhi=[990] * u.GeV), 4),
+    ],
+)
+def test_line_primary_flux_npred(primary_flux, n_photons):
+    """npred matches the photons per annihilation and only appears below mDM."""
+    dataset = _toy_spectrum_dataset()
+    factor = 3.41e19 * u.Unit("GeV2 cm-5")
     model = DarkMatterSpectralModel(
         mDM=1 * u.TeV,
         channel=None,
         primary_flux=primary_flux,
-        factor=3.41e19 * u.Unit("GeV2 cm-5"),
+        factor=factor,
     )
     dataset.models = [SkyModel(spectral_model=model, name="dm")]
 
     npred = dataset.npred().data.squeeze()
     assert np.all(np.isfinite(npred))
-    assert npred.sum() > 0
+
+    # All photons fall inside the reconstructed-energy range,
+    # so npred = exposure x photons per annihilation x prefactor
+    prefactor = (
+        factor
+        * model.THERMAL_RELIC_CROSS_SECTION
+        / (model.k * model.mDM**2 * 4 * np.pi)
+    )
+    exposure = dataset.exposure.quantity.max()
+    expected = (n_photons * prefactor * exposure).to_value("")
+    assert_allclose(npred.sum(), expected, rtol=1e-2)
 
     energy = dataset.counts.geom.axes["energy"].center
     assert_allclose(npred[energy > 2 * u.TeV], 0, atol=1e-10 * npred.sum())
