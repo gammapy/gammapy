@@ -250,6 +250,28 @@ class ObservationsWorkflowStep(WorkflowStepBase):
                 "Values for both parameters obs_ids and obs_file are not accepted."
             )
 
+        if self.inputs.datastore.obs_table is None:
+            if obs_settings.obs_cone.lon is not None:
+                raise ValueError(
+                    "Cannot apply obs_cone selection because the datastore has no "
+                    "observation index table (obs_table is None)."
+                )
+            if len(obs_settings.obs_ids):
+                ids = list(obs_settings.obs_ids)
+            elif obs_settings.obs_file is not None:
+                path = make_path(obs_settings.obs_file)
+                ids = Table.read(path, format="ascii", data_start=0).columns[0].tolist()
+            else:
+                ids = self.inputs.datastore.obs_ids.tolist()
+
+            available_ids = set(self.inputs.datastore.obs_ids.tolist())
+            missing_ids = [obs_id for obs_id in ids if obs_id not in available_ids]
+            if missing_ids:
+                raise KeyError(
+                    f"Observation id(s) {missing_ids} not found in datastore HDU index table."
+                )
+            return ids
+
         # First select input list of observations from obs_table
         if len(obs_settings.obs_ids):
             selected_obs_table = self.inputs.datastore.obs_table.select_obs_id(

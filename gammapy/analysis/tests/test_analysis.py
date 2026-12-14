@@ -6,9 +6,11 @@ from numpy.testing import assert_allclose
 from astropy.io import fits
 import astropy.units as u
 from astropy.coordinates import SkyCoord
+from astropy.time import Time
 from regions import CircleSkyRegion
 from pydantic import ValidationError
 from gammapy.analysis import Analysis, AnalysisConfig
+from gammapy.data import FixedPointingInfo, HDUIndexTable, Observation
 from gammapy.datasets import MapDataset, SpectrumDatasetOnOff
 from gammapy.maps import WcsGeom, WcsNDMap
 from gammapy.modeling.models import DatasetModels
@@ -58,6 +60,95 @@ def test_get_observations_no_datastore():
     analysis = Analysis(config)
     analysis.config.observations.datastore = "other"
     with pytest.raises(FileNotFoundError):
+        analysis.get_observations()
+
+
+def _create_datastore_without_obs_index(base_dir, obs_ids=(101, 102)):
+    """Create a minimal on-disk datastore with hdu-index.fits.gz only."""
+    rows = []
+    for obs_id in obs_ids:
+        obs = Observation.create(
+            obs_id=obs_id,
+            pointing=FixedPointingInfo(fixed_icrs=SkyCoord(83.63, 22.01, unit="deg")),
+            livetime=10 * u.min,
+            tstart=Time("2020-01-01T00:00:00"),
+            irfs={},
+        )
+        fname = f"obs_{obs_id}.fits"
+        obs.write(base_dir / fname, include_irfs=False, overwrite=True)
+        for hdu_type, hdu_class, hdu_name in [
+            ("events", "events", "EVENTS"),
+            ("gti", "gti", "GTI"),
+        ]:
+            rows.append(
+                {
+                    "OBS_ID": obs_id,
+                    "HDU_TYPE": hdu_type,
+                    "HDU_CLASS": hdu_class,
+                    "FILE_DIR": ".",
+                    "FILE_NAME": fname,
+                    "HDU_NAME": hdu_name,
+                }
+            )
+    HDUIndexTable(rows).write(base_dir / "hdu-index.fits.gz")
+
+
+def test_get_observations_no_obs_index(tmp_path):
+    store_dir = tmp_path / "datastore"
+    store_dir.mkdir()
+    _create_datastore_without_obs_index(store_dir, obs_ids=(101, 102))
+
+    # Explicit obs_ids list
+    config = AnalysisConfig()
+    config.observations.datastore = store_dir
+    config.observations.obs_ids = ["101"]
+    config.observations.required_irf = []
+    analysis = Analysis(config)
+    analysis.get_observations()
+    assert analysis.datastore.obs_table is None
+    assert [obs.obs_id for obs in analysis.observations] == [101]
+
+    # Explicit obs_file
+    obs_file = tmp_path / "obs_ids.txt"
+    obs_file.write_text("102\n101\n")
+    config = AnalysisConfig()
+    config.observations.datastore = store_dir
+    config.observations.obs_file = obs_file
+    config.observations.required_irf = []
+    analysis = Analysis(config)
+    analysis.get_observations()
+    assert [obs.obs_id for obs in analysis.observations] == [102, 101]
+
+    # Default selection (all observations from HDU index)
+    config = AnalysisConfig()
+    config.observations.datastore = store_dir
+    config.observations.required_irf = []
+    analysis = Analysis(config)
+    analysis.get_observations()
+    assert [obs.obs_id for obs in analysis.observations] == [101, 102]
+
+    # Missing obs_id raises KeyError (consistent with obs_table.select_obs_id)
+    config = AnalysisConfig()
+    config.observations.datastore = store_dir
+    config.observations.obs_ids = [999]
+    config.observations.required_irf = []
+    analysis = Analysis(config)
+    with pytest.raises(KeyError, match="999"):
+        analysis.get_observations()
+
+    # Cone selection without obs_table raises clear ValueError
+    config = AnalysisConfig()
+    config.observations.datastore = store_dir
+    config.observations.obs_ids = [101]
+    config.observations.obs_cone = {
+        "frame": "icrs",
+        "lon": "83d",
+        "lat": "22d",
+        "radius": "5d",
+    }
+    config.observations.required_irf = []
+    analysis = Analysis(config)
+    with pytest.raises(ValueError, match="observation index table"):
         analysis.get_observations()
 
 

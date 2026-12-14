@@ -5,8 +5,10 @@ import pytest
 from numpy.testing import assert_allclose
 import astropy.units as u
 from astropy.coordinates import SkyCoord
+from astropy.time import Time
 from regions import CircleSkyRegion
 from pydantic import ValidationError
+from gammapy.data import FixedPointingInfo, HDUIndexTable, Observation
 from gammapy.datasets import MapDataset, SpectrumDatasetOnOff
 from gammapy.maps import WcsGeom, WcsNDMap
 from gammapy.modeling.models import DatasetModels
@@ -56,6 +58,59 @@ def test_get_observations_no_datastore():
     workflow = Workflow(config)
     workflow.config.observations.datastore = "other"
     with pytest.raises(FileNotFoundError):
+        workflow.get_observations()
+
+
+def test_get_observations_no_obs_index(tmp_path):
+    store_dir = tmp_path / "datastore"
+    store_dir.mkdir()
+    rows = []
+    for obs_id in (101, 102):
+        obs = Observation.create(
+            obs_id=obs_id,
+            pointing=FixedPointingInfo(fixed_icrs=SkyCoord(83.63, 22.01, unit="deg")),
+            livetime=10 * u.min,
+            tstart=Time("2020-01-01T00:00:00"),
+            irfs={},
+        )
+        fname = f"obs_{obs_id}.fits"
+        obs.write(store_dir / fname, include_irfs=False, overwrite=True)
+        for hdu_type, hdu_class, hdu_name in [
+            ("events", "events", "EVENTS"),
+            ("gti", "gti", "GTI"),
+        ]:
+            rows.append(
+                {
+                    "OBS_ID": obs_id,
+                    "HDU_TYPE": hdu_type,
+                    "HDU_CLASS": hdu_class,
+                    "FILE_DIR": ".",
+                    "FILE_NAME": fname,
+                    "HDU_NAME": hdu_name,
+                }
+            )
+    HDUIndexTable(rows).write(store_dir / "hdu-index.fits.gz")
+
+    config = WorkflowConfig()
+    config.observations.datastore = store_dir
+    config.observations.obs_ids = [101]
+    config.observations.required_irf = []
+    workflow = Workflow(config)
+    workflow.get_observations()
+    assert workflow.datastore.obs_table is None
+    assert [obs.obs_id for obs in workflow.observations] == [101]
+
+    config = WorkflowConfig()
+    config.observations.datastore = store_dir
+    config.observations.obs_cone = {
+        "frame": "icrs",
+        "lon": "83d",
+        "lat": "22d",
+        "radius": "5d",
+    }
+    config.observations.required_irf = []
+    workflow = Workflow(config)
+    with pytest.raises(ValueError, match="observation index table"):
         workflow.get_observations()
 
 
