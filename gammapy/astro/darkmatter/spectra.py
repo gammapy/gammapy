@@ -8,6 +8,7 @@ from pathlib import Path
 
 import astropy.units as u
 import numpy as np
+import scipy.special
 from astropy.table import Table
 
 from gammapy.maps import Map, MapAxis, RegionGeom
@@ -172,6 +173,35 @@ class MonochromaticPrimaryFlux(SpectralModel):
             mean=E_0,
             sigma=self.sigma_rel * E_0,
         ).to("GeV-1")
+
+    def evaluate_integral(self, energy_min, energy_max):
+        r"""Integrate the line analytically between ``energy_min`` and ``energy_max``.
+
+        .. math::
+            N(E_{\min}, E_{\max}) = \frac{N_\gamma}{2} \left[
+            \mathrm{erf}\left( \frac{E - E_0}{\sqrt{2}\,\sigma} \right)
+            \right]_{E_{\min}}^{E_{\max}}
+
+        A numerical integration on the bin edges misses most of a line much
+        narrower than the bins, so this is what `integral` (and hence the
+        dataset evaluation) uses.
+
+        Parameters
+        ----------
+        energy_min, energy_max : `~astropy.units.Quantity`
+            Lower and upper bounds of the integration range.
+
+        Returns
+        -------
+        n_photons : `~astropy.units.Quantity`
+            Number of photons per annihilation in the range (dimensionless).
+        """
+        E_0 = self.get_line_energy()
+        width = np.sqrt(2) * self.sigma_rel * E_0
+        u_min = ((energy_min - E_0) / width).to_value("")
+        u_max = ((energy_max - E_0) / width).to_value("")
+        erf_diff = scipy.special.erf(u_max) - scipy.special.erf(u_min)
+        return u.Quantity(self.n_gamma_photons / 2 * erf_diff, "")
 
     @property
     def mDM(self):
@@ -474,6 +504,32 @@ class BoxPrimaryFlux(SpectralModel):
             dN_dE = dN_dE + np.where(in_box, 2 / delta_E, 0 / delta_E)
 
         return dN_dE.to("GeV-1")
+
+    def evaluate_integral(self, energy_min, energy_max):
+        """Integrate the boxes analytically between ``energy_min`` and ``energy_max``.
+
+        Each box holds two photons spread uniformly over its width, so the
+        integral is the overlap of the range with each box times ``2 / delta_E``.
+
+        Parameters
+        ----------
+        energy_min, energy_max : `~astropy.units.Quantity`
+            Lower and upper bounds of the integration range.
+
+        Returns
+        -------
+        n_photons : `~astropy.units.Quantity`
+            Number of photons per annihilation in the range (dimensionless).
+        """
+        delta_E = self.delta_E
+        n_photons = 0
+        for E_phi in self.energies_phi:
+            box_min = (E_phi - delta_E) / 2
+            box_max = (E_phi + delta_E) / 2
+            overlap = np.minimum(energy_max, box_max) - np.maximum(energy_min, box_min)
+            overlap = np.maximum(overlap, 0 * delta_E.unit)
+            n_photons = n_photons + 2 * overlap / delta_E
+        return n_photons.to("")
 
     @property
     def mDM(self):
@@ -1349,12 +1405,42 @@ class DarkMatterSpectralModel(SpectralModel):
         flux : `~astropy.units.Quantity`
             Differential gamma-ray flux per unit energy.
         """
-        flux = scale * factor * self.primary_flux(energy=energy * (1 + self.z))
+        yield_ = self.primary_flux(energy=energy * (1 + self.z))
+        return self._prefactor(scale, factor) * yield_
+
+    def _prefactor(self, scale, factor):
+        """Energy-independent factor multiplying the primary photon yield."""
+        prefactor = scale * factor / (4 * np.pi)
         if self.annihilation:
-            flux = flux * self.THERMAL_RELIC_CROSS_SECTION / self.k / self.mDM**2
-        else:
-            flux = flux / self.LIFETIME_AGE_OF_UNIVERSE / self.mDM
-        return flux / (4 * np.pi)
+            return prefactor * self.THERMAL_RELIC_CROSS_SECTION / self.k / self.mDM**2
+        return prefactor / self.LIFETIME_AGE_OF_UNIVERSE / self.mDM
+
+    def evaluate_integral(self, energy_min, energy_max, scale, factor):
+        """Integrate the flux by delegating to ``primary_flux.integral``.
+
+        The prefactor does not depend on energy, so the integral is the
+        prefactor times the integrated yield. This lets primary fluxes with an
+        analytic integral (lines, boxes) use it; for the others
+        ``primary_flux.integral`` falls back to the usual numerical
+        integration, with the same result as before.
+
+        Parameters
+        ----------
+        energy_min, energy_max : `~astropy.units.Quantity`
+            Lower and upper bounds of the integration range.
+        scale : float
+            Current value of the ``scale`` normalization parameter.
+        factor : `~astropy.units.Quantity`
+            Current value of the ``factor`` parameter.
+
+        Returns
+        -------
+        flux : `~astropy.units.Quantity`
+            Integrated gamma-ray flux.
+        """
+        zp1 = 1 + self.z
+        n_photons = self.primary_flux.integral(energy_min * zp1, energy_max * zp1) / zp1
+        return self._prefactor(scale, factor) * n_photons
 
     def to_dict(self, full_output=False):
         """Serialize the model to a dictionary.
