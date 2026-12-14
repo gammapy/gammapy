@@ -8,6 +8,7 @@ from astropy.io import fits
 from astropy.table import Table
 from astropy.time import Time
 from astropy.units import Quantity
+import matplotlib.pyplot as plt
 from gammapy.data import (
     DataStore,
     EventList,
@@ -84,12 +85,28 @@ def test_observation_peek(data_store):
     with mpl_plot_check():
         obs.peek()
 
+    with mpl_plot_check():
+        obs.peek(figsize=(12, 8))
+        assert_allclose(plt.gcf().get_size_inches(), (12, 8))
+
     obs_with_radmax = Observation.read(
         "$GAMMAPY_DATA/magic/rad_max/data/20131004_05029747_DL3_CrabNebula-W0.40+035.fits"
     )
 
     with mpl_plot_check():
         obs_with_radmax.peek()
+
+
+@requires_data()
+def test_observation_peek_single_hdu():
+    obs = Observation.read(
+        "$GAMMAPY_DATA/hess-dl3-dr1/data/hess_dl3_dr1_obs_id_023523.fits.gz"
+    )
+    obs_aeff_only = Observation(aeff=obs.aeff)
+    assert obs_aeff_only.available_hdus == ["aeff"]
+
+    with mpl_plot_check():
+        obs_aeff_only.peek()
 
 
 @requires_data()
