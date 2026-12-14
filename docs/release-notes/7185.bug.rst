@@ -1,0 +1,1 @@
+Support datastores without an ``obs-index`` table in `~gammapy.analysis.Analysis` and `~gammapy.workflow.Workflow` observation selection.
