@@ -79,8 +79,9 @@ class DMProfile(abc.ABC):
             Lower and upper bound of integration range.
         separation : `~numpy.ndarray`
             Separation angle in radians.
-        ndecade : int
+        ndecade : int, optional
             Number of grid points per decade used for the integration.
+            Default is 10000.
         squared : bool, optional
             Square the profile before integration.
             Default is True.
@@ -92,8 +93,16 @@ class DMProfile(abc.ABC):
         if distance is None:
             raise TypeError("integral() missing required argument: 'distance'")
 
+        ndecade_value = 10000 if ndecade is None else ndecade
+
         integral = self.integrate_spectrum_separation(
-            self._eval_substitution, rmin, rmax, separation, ndecade, squared, distance
+            self._eval_substitution,
+            rmin,
+            rmax,
+            separation,
+            ndecade_value,
+            squared,
+            distance,
         )
         integral_unit = u.Unit("GeV2 cm-5") if squared else u.Unit("GeV cm-2")
         return integral.to(integral_unit)
