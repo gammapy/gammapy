@@ -244,6 +244,14 @@ class ObservationsWorkflowStep(WorkflowStepBase):
         """Return list of obs_ids after filtering on datastore observation table."""
         obs_settings = self.config.observations
 
+        if self.inputs.datastore.obs_table is None:
+            raise ValueError(
+                "No observation index table (`obs_table`) found in datastore "
+                f"'{obs_settings.datastore}'. "
+                "An observation index table (e.g. 'obs-index.fits.gz') is required "
+                "for observation selection."
+            )
+
         # Reject configs with list of obs_ids and obs_file set at the same time
         if len(obs_settings.obs_ids) and obs_settings.obs_file is not None:
             raise ValueError(

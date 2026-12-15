@@ -7,6 +7,7 @@ import astropy.units as u
 from astropy.coordinates import SkyCoord
 from regions import CircleSkyRegion
 from pydantic import ValidationError
+from gammapy.data import HDUIndexTable
 from gammapy.datasets import MapDataset, SpectrumDatasetOnOff
 from gammapy.maps import WcsGeom, WcsNDMap
 from gammapy.modeling.models import DatasetModels
@@ -56,6 +57,30 @@ def test_get_observations_no_datastore():
     workflow = Workflow(config)
     workflow.config.observations.datastore = "other"
     with pytest.raises(FileNotFoundError):
+        workflow.get_observations()
+
+
+def test_get_observations_missing_obs_index(tmp_path):
+    hdu_table = HDUIndexTable(
+        rows=[
+            {
+                "OBS_ID": 42,
+                "HDU_TYPE": "events",
+                "HDU_CLASS": "events",
+                "FILE_DIR": "",
+                "FILE_NAME": "events.fits",
+                "HDU_NAME": "EVENTS",
+            }
+        ]
+    )
+    hdu_table.write(tmp_path / "hdu-index.fits.gz", format="fits")
+
+    config = WorkflowConfig()
+    config.observations.datastore = tmp_path
+    config.observations.obs_ids = [42]
+    workflow = Workflow(config)
+
+    with pytest.raises(ValueError, match="No observation index table"):
         workflow.get_observations()
 
 
