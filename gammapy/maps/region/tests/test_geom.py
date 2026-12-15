@@ -409,7 +409,21 @@ def test_region_geom_to_from_hdu(region):
     new_geom = RegionGeom.from_hdulist(hdulist, format="ogip")
 
     assert new_geom == geom
-    assert new_geom.region.meta["include"]
+    assert "include" not in new_geom.region.meta
+
+
+def test_region_geom_to_from_hdu_exclude():
+    axis1 = MapAxis.from_edges([1, 10] * u.TeV, name="energy", interp="log")
+    center = SkyCoord("0 deg", "0 deg", frame="galactic")
+    region = CircleSkyRegion(
+        center=center, radius=1 * u.deg, meta={"include": False}
+    )
+    geom = RegionGeom.create(region, axes=[axis1])
+    hdulist = geom.to_hdulist(format="ogip")
+    new_geom = RegionGeom.from_hdulist(hdulist, format="ogip")
+
+    assert new_geom == geom
+    assert not new_geom.region.meta["include"]
 
 
 def test_contains_point_sky_region():
