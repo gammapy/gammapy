@@ -1318,7 +1318,7 @@ class Map(abc.ABC):
         """
         pass
 
-    def plot_grid(self, figsize=None, ncols=3, **kwargs):
+    def plot_grid(self, figsize=None, ncols=3, axis_name=None, **kwargs):
         """Plot map as a grid of subplots for non-spatial axes.
 
         Parameters
@@ -1327,6 +1327,8 @@ class Map(abc.ABC):
             Figsize to plot on. Default is None.
         ncols : int, optional
             Number of columns to plot. Default is 3.
+        axis_name : str, optional
+            Which axis to grid on. Default is None.
         **kwargs : dict, optional
             Keyword arguments passed to `WcsNDMap.plot`.
 
@@ -1335,10 +1337,21 @@ class Map(abc.ABC):
         axes : `~numpy.ndarray` of `~matplotlib.axes.Axes`
             Axes grid.
         """
-        if len(self.geom.axes) > 1:
-            raise ValueError("Grid plotting is only supported for one non spatial axis")
+        if axis_name is None:
+            if len(self.geom.axes) == 1:
+                axis_name = self.geom.axes[0].name
+            else:
+                raise ValueError(
+                    "Plotting a map with multiple non-spatial axes requires "
+                    "specifying the 'axis_name' keyword."
+                )
 
-        axis = self.geom.axes[0]
+        axis = self.geom.axes[axis_name]
+        other_axes = [ax for ax in self.geom.axes if ax.name != axis.name]
+        if any(ax.nbin > 1 for ax in other_axes):
+            raise ValueError(
+                "Grid plotting requires all other non-spatial axes to have length 1."
+            )
 
         cols = min(ncols, axis.nbin)
         rows = 1 + (axis.nbin - 1) // cols
@@ -1363,11 +1376,13 @@ class Map(abc.ABC):
         for idx in range(cols * rows):
             ax = axes.flat[idx]
 
-            try:
-                image = self.get_image_by_idx((idx,))
-            except IndexError:
+            if idx >= axis.nbin:
                 ax.set_visible(False)
                 continue
+
+            image = self.slice_by_idx({axis.name: idx})
+            if image.geom.axes:
+                image = image.get_image_by_idx((0,) * len(image.geom.axes))
 
             if image.geom.is_hpx:
                 image_wcs = image.to_wcs(

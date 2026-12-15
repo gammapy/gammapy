@@ -734,6 +734,23 @@ def test_plot_grid_time_axis():
         m.plot_grid()
 
 
+def test_plot_grid_multi_axes():
+    energy_axis = MapAxis.from_energy_bounds("1 TeV", "10 TeV", nbin=2)
+    label_axis = LabelMapAxis(labels=["d1"], name="dataset")
+    m = WcsNDMap.create(width="5 deg", axes=[energy_axis, label_axis])
+
+    with pytest.raises(ValueError, match="axis_name"):
+        m.plot_grid()
+
+    with mpl_plot_check():
+        m.plot_grid(axis_name="energy")
+
+    label_axis_2 = LabelMapAxis(labels=["d1", "d2"], name="dataset")
+    m_multi = WcsNDMap.create(width="5 deg", axes=[energy_axis, label_axis_2])
+    with pytest.raises(ValueError, match="length 1"):
+        m_multi.plot_grid(axis_name="energy")
+
+
 def test_plot_allsky():
     axis = MapAxis([0, 1], node_type="edges")
     m = WcsNDMap.create(binsz=10 * u.deg, axes=[axis])

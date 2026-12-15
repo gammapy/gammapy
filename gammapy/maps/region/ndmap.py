@@ -166,6 +166,62 @@ class RegionNDMap(Map):
 
             return ax
 
+    def plot_grid(self, figsize=None, ncols=3, axis_name=None, **kwargs):
+        """Plot region map as a grid of subplots along a non-spatial axis.
+
+        Parameters
+        ----------
+        figsize : tuple of int, optional
+            Figsize to plot on. Default is None.
+        ncols : int, optional
+            Number of columns to plot. Default is 3.
+        axis_name : str, optional
+            Which axis to grid on. Default is None.
+        **kwargs : dict, optional
+            Keyword arguments passed to `RegionNDMap.plot`.
+
+        Returns
+        -------
+        axes : `~numpy.ndarray` of `~matplotlib.axes.Axes`
+            Axes grid.
+        """
+        if axis_name is None:
+            if len(self.geom.axes) == 2:
+                axis_name = self.geom.axes[0].name
+            else:
+                raise ValueError(
+                    "Plotting a region map grid requires specifying the 'axis_name' keyword."
+                )
+
+        axis = self.geom.axes[axis_name]
+
+        cols = min(ncols, axis.nbin)
+        rows = 1 + (axis.nbin - 1) // cols
+
+        if figsize is None:
+            width = 12
+            figsize = (width, width * rows / cols)
+
+        fig, axes = plt.subplots(
+            ncols=cols,
+            nrows=rows,
+            figsize=figsize,
+            squeeze=False,
+        )
+
+        for idx in range(cols * rows):
+            ax = axes.flat[idx]
+
+            if idx >= axis.nbin:
+                ax.set_visible(False)
+                continue
+
+            submap = self.slice_by_idx({axis.name: idx})
+            submap.plot(ax=ax, **kwargs)
+            ax.set_title(f"{axis.name.capitalize()} {axis.as_plot_labels[idx]}")
+
+        return axes
+
     def plot_hist(self, ax=None, **kwargs):
         """Plot as histogram.
 
