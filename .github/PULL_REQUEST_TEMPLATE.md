@@ -2,7 +2,7 @@
 
 <!-- Welcome to Gammapy -->
 
-<!-- Please ensure you follow the community guidelines: 
+<!-- Please ensure you follow the community guidelines:
 https://docs.gammapy.org/2.2/development/guidelines.html#community-guidelines
 
 And be sure to follow our code of conduct:
@@ -25,7 +25,7 @@ sentences is plenty, we are not looking for a work history or a detailed measure
 expertise. -->
 
 **Associated issue:**
-<!-- Don't open a PR without proper discussion beforehand --> 
+<!-- Don't open a PR without proper discussion beforehand -->
 <!-- PRs without prior discussion in a dedicated issue will be closed without discussion -->
 <!-- Mention its number here and use the specific keywords to create a link -->
 <!-- See docs.github.com/en/issues/tracking-your-work-with-issues/linking-a-pull-request-to-an-issue -->
