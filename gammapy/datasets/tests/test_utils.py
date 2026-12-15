@@ -179,6 +179,30 @@ def test_create_global_dataset():
     assert_allclose(global_dataset.exposure.geom.axes[0].edges.max(), 0.4 * u.TeV)
 
 
+def test_create_global_dataset_frame():
+    positions = [
+        SkyCoord(10, 20, unit="deg", frame="galactic"),
+        SkyCoord(12, 20, unit="deg", frame="galactic"),
+    ]
+
+    datasets = []
+    for position in positions:
+        geom = WcsGeom.create(
+            skydir=position,
+            binsz=0.1,
+            width=2,
+            frame="galactic",
+            axes=[MapAxis.from_energy_bounds("1 TeV", "10 TeV", nbin=2)],
+        )
+        datasets.append(MapDataset.create(geom=geom))
+
+    dataset = create_global_dataset(datasets)
+
+    assert dataset.counts.geom.frame == "galactic"
+    expected = SkyCoord(11, 20.003, unit="deg", frame="galactic")
+    assert dataset.counts.geom.center_skydir.separation(expected) < 0.01 * u.deg
+
+
 @requires_data()
 def test_set_and_restore_mask():
     ds1 = SpectrumDatasetOnOff.read(
