@@ -65,7 +65,9 @@ class DMProfile(abc.ABC):
             / np.sqrt(radius**2 - (distance * np.sin(separation)) ** 2)
         )
 
-    def integral(self, rmin, rmax, separation, ndecade, squared=True, distance=None):
+    def integral(
+        self, rmin, rmax, separation, ndecade=10000, squared=True, distance=None
+    ):
         r"""Integrate dark matter profile numerically.
 
         .. math::
@@ -79,8 +81,9 @@ class DMProfile(abc.ABC):
             Lower and upper bound of integration range.
         separation : `~numpy.ndarray`
             Separation angle in radians.
-        ndecade : int
+        ndecade : int, optional
             Number of grid points per decade used for the integration.
+            Default is 10000.
         squared : bool, optional
             Square the profile before integration.
             Default is True.
@@ -93,7 +96,13 @@ class DMProfile(abc.ABC):
             raise TypeError("integral() missing required argument: 'distance'")
 
         integral = self.integrate_spectrum_separation(
-            self._eval_substitution, rmin, rmax, separation, ndecade, squared, distance
+            self._eval_substitution,
+            rmin,
+            rmax,
+            separation,
+            ndecade,
+            squared,
+            distance,
         )
         integral_unit = u.Unit("GeV2 cm-5") if squared else u.Unit("GeV cm-2")
         return integral.to(integral_unit)
