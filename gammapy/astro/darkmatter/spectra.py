@@ -222,7 +222,7 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
                         f"\n\nFile not found: {table_filename}\n"
                         "You may download the dataset needed with the \
                             following command:\n"
-                        "gammapy download datasets --src dark_matter_spectra"
+                        "gammapy download datasets"
                     )
                 self.table = Table.read(self.table_path)
 
@@ -239,7 +239,7 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
                 raise FileNotFoundError(
                     f"\n\nFile not found: {table_filename}\n"
                     "You may download the dataset needed with the following command:\n"
-                    "gammapy download datasets --src dark_matter_spectra"
+                    "gammapy download datasets"
                 )
 
             ascii_format = (
@@ -296,7 +296,7 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
             raise FileNotFoundError(
                 f"\n\nFile not found: {table_filename}\n"
                 "You may download the required dataset with:\n"
-                "    gammapy download datasets --src dark_matter_spectra"
+                "    gammapy download datasets"
             )
         return path
 
