@@ -178,8 +178,8 @@ class AdaptiveRingBackgroundMaker(Maker):
         )
 
         scale = background.geom.pixel_scales[0].to("deg")
-        theta = self.theta * scale
-        tophat = Tophat2DKernel(theta.value)
+        theta = (self.theta / scale).to_value("")
+        tophat = Tophat2DKernel(theta)
         tophat.normalize("peak")
         acceptance = background.convolve(tophat.array)
         acceptance_data = acceptance.data[0, Ellipsis]
@@ -208,8 +208,10 @@ class AdaptiveRingBackgroundMaker(Maker):
         acceptance, acceptance_off, counts_off = self._reduce_cubes(cubes, dataset)
 
         mask_safe = dataset.mask_safe.copy()
-        not_has_off_acceptance = acceptance_off.data <= 0
-        mask_safe.data[not_has_off_acceptance] = 0
+        not_has_off_acceptance = ~np.isfinite(acceptance_off.data) | (
+            acceptance_off.data <= 0
+        )
+        mask_safe.data[not_has_off_acceptance] = False
 
         dataset_on_off = MapDatasetOnOff.from_map_dataset(
             dataset=dataset,

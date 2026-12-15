@@ -136,8 +136,12 @@ def test_adaptive_ring_bkg_maker(pars, geom, observations, exclusion_mask):
     dataset = dataset.to_image()
     dataset_on_off = adaptive_ring_bkg_maker.run(dataset)
 
-    mask = dataset.mask_safe
-    assert_allclose(dataset_on_off.counts_off.data[mask].sum(), pars["counts_off"])
+    mask = dataset_on_off.mask_safe.data.astype(bool)
+
+    assert_allclose(
+        dataset_on_off.counts_off.data[mask].sum(),
+        pars["counts_off"],
+    )
     assert_allclose(
         dataset_on_off.acceptance_off.data[mask].sum(),
         pars["acceptance_off"],
