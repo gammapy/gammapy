@@ -46,8 +46,8 @@ def test_dummy_cache():
 
     # the cache is not propagated through pickle
     # (implementing that would be more complex)
-    data = pickle.dumps(x)
-    xnew = pickle.loads(data)
+    data = pickle.dumps(x)  # noqa: S301
+    xnew = pickle.loads(data)  # noqa: S301
     assert xnew is not x
 
     cache.USE_INSTANCE_CACHE = False
