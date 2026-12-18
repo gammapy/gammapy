@@ -58,6 +58,7 @@ from gammapy.modeling.models import (
     UniformPrior,
     ExpCutoffPowerLawSpectralModel,
 )
+from gammapy.stats import CStatCountsStatistic
 from gammapy.utils.testing import (
     mpl_plot_check,
     requires_data,
@@ -308,6 +309,23 @@ def test_map_dataset_weight(sky_model, geom, geom_etrue):
     dataset.counts = dataset.npred()
     dataset.mask_safe = dataset.mask_fit * 3.0
     assert_allclose(dataset.stat_sum_likelihood(), 3.0 * 12824.506311)
+
+
+@requires_data()
+def test_map_dataset_cstat(sky_model, geom, geom_etrue):
+    dataset = get_map_dataset(geom, geom_etrue)
+    dataset.stat_type = "cstat"
+
+    bkg_model = FoVBackgroundModel(dataset_name=dataset.name)
+    dataset.models = [sky_model, bkg_model]
+
+    dataset.counts = dataset.npred()
+    dataset.mask_safe = dataset.mask_fit
+    assert_allclose(dataset.stat_sum_likelihood(), 0.0)
+    assert type(dataset._counts_statistic) is CStatCountsStatistic
+
+    with mpl_plot_check():
+        dataset.plot_residuals_spectral()
 
 
 def test_map_dataset_name():

@@ -5,9 +5,9 @@ import numpy as np
 from scipy.special import lambertw
 from scipy.stats import chi2
 from gammapy.utils.roots import find_roots
-from .fit_statistics import cash, wstat
+from .fit_statistics import cash, wstat, cstat
 
-__all__ = ["WStatCountsStatistic", "CashCountsStatistic"]
+__all__ = ["WStatCountsStatistic", "CashCountsStatistic", "CStatCountsStatistic"]
 
 
 class CountsStatistic(abc.ABC):
@@ -479,3 +479,41 @@ class WStatCountsStatistic(CountsStatistic):
         return WStatCountsStatistic(
             n_on=self.n_on[key], n_off=self.n_off[key], alpha=self.alpha[key]
         )
+
+
+class CStatCountsStatistic(CashCountsStatistic):
+    """Class to compute statistics for Poisson distributed variable with known background using the cstat parametrization.
+
+    Parameters
+    ----------
+    n_on : int or array of int
+        Measured counts.
+    mu_bkg : float or array of float
+        Known level of background.
+    """
+
+    @property
+    def stat_null(self):
+        """Stat value for null hypothesis, i.e. 0 expected signal counts."""
+        return cstat(self.n_on, self.mu_bkg + 0)
+
+    @property
+    def stat_max(self):
+        """Stat value for best fit hypothesis, i.e. expected signal mu = n_on - mu_bkg."""
+        return cstat(self.n_on, self.n_on)
+
+    def _stat_fcn(self, mu, delta=0, index=None):
+        return cstat(self.n_on[index], self.mu_bkg[index] + mu) - delta
+
+    def _n_sig_matching_significance_fcn(self, n_sig, significance, index):
+        TS0 = cstat(n_sig + self.mu_bkg[index], self.mu_bkg[index])
+        TS1 = cstat(n_sig + self.mu_bkg[index], self.mu_bkg[index] + n_sig)
+        return np.sign(n_sig) * np.sqrt(np.clip(TS0 - TS1, 0, None)) - significance
+
+    def sum(self, axis=None):
+        n_on = self.n_on.sum(axis=axis)
+        bkg = self.n_bkg.sum(axis=axis)
+        return CStatCountsStatistic(n_on=n_on, mu_bkg=bkg)
+
+    def __getitem__(self, key):
+        return CStatCountsStatistic(n_on=self.n_on[key], mu_bkg=self.n_bkg[key])

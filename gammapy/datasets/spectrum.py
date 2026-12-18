@@ -295,7 +295,7 @@ class SpectrumDataset(PlotMixin, MapDataset):
     It bundles together binned counts, background, IRFs into `~gammapy.maps.RegionNDMap` (a Map with only one spatial bin).
     A safe mask and a fit mask can be added to exclude bins during the analysis.
     If models are assigned to it, it can compute the predicted number of counts and the statistic function,
-    here the Cash statistic (see `~gammapy.stats.cash`).
+    here the Cash statistic (see `~gammapy.stats.cash`) or Cstat statistic (see `~gammapy.stats.cstat`).
 
     For more information see :ref:`datasets`.
     """

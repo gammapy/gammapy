@@ -1,0 +1,1 @@
+Add a new `~gammapy.stats.CStatCountsStatistic` and `~gammapy.stats.CStatFitStatistic` that can be used for `~gammapy.datasets.MapDataset` and `~gammapy.datasets.SpectrumDataset`.
