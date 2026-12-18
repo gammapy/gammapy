@@ -168,6 +168,67 @@ def test_psfmap_to_psf_kernel():
     assert_allclose(psfkernel.psf_kernel_map.data.sum(axis=(1, 2)), 1.0, atol=1e-7)
 
 
+@pytest.mark.parametrize(
+    "target_energies",
+    [
+        [10, 20, 40, 80],
+        [12, 16, 27, 42, 61, 75],
+        [10, 11, 12, 13],
+        [30, 60],
+    ],
+)
+def test_psf_kernel_target_energy_axis(target_energies):
+    source = MapAxis.from_nodes(
+        [10, 20, 40, 80] * u.GeV, name="energy_true", interp="log"
+    )
+    target = MapAxis.from_nodes(
+        target_energies * u.GeV, name="energy_true", interp="log"
+    )
+    radius = MapAxis.from_bounds(0, 2, nbin=200, name="rad", unit="deg")
+    psf = PSFMap.from_gauss(
+        source, rad_axis=radius, sigma=[0.35, 0.21, 0.13, 0.08] * u.deg
+    )
+    geometry = WcsGeom.create(binsz=0.02, width=3, axes=[target])
+
+    kernel = psf.get_psf_kernel(geometry).psf_kernel_map
+
+    assert_allclose(kernel.geom.axes["energy_true"].center, target.center)
+    assert_allclose(kernel.data.sum(axis=(-2, -1)), 1.0, atol=2e-6)
+    separation = (
+        kernel.geom.to_image()
+        .get_coord()
+        .skycoord.separation(kernel.geom.center_skydir)
+    )
+    measured = kernel.data[:, separation < 0.3 * u.deg].sum(axis=-1)
+    expected = psf.containment(0.3 * u.deg, target.center)
+    assert_allclose(measured, expected, atol=0.025)
+
+
+@pytest.mark.parametrize("rad_min", [0.005, 0.0])
+def test_psf_kernel_target_energy_outside_table(rad_min):
+    # Target energies above the tabulated range keep finite kernels, also
+    # when the radial axis starts at zero.
+    source = MapAxis.from_nodes(
+        [10, 20, 40, 80] * u.GeV, name="energy_true", interp="log"
+    )
+    target = MapAxis.from_nodes(
+        [20, 80, 150, 300] * u.GeV, name="energy_true", interp="log"
+    )
+    radius = MapAxis.from_nodes(
+        np.linspace(rad_min, 2, 200) * u.deg, name="rad", interp="lin"
+    )
+    psf = PSFMap.from_gauss(
+        source, rad_axis=radius, sigma=[0.35, 0.21, 0.13, 0.08] * u.deg
+    )
+    geometry = WcsGeom.create(binsz=0.02, width=3, axes=[target])
+
+    kernel = psf.get_psf_kernel(geometry).psf_kernel_map
+
+    assert_allclose(kernel.data.sum(axis=(-2, -1)), 1.0, atol=2e-6)
+    # No image collapses to its central pixel.
+    assert np.all(kernel.data.max(axis=(-2, -1)) < 0.5)
+
+
 def test_psfmap_to_from_hdulist():
     psfmap = make_test_psfmap(0.15 * u.deg)
     hdulist = psfmap.to_hdulist()
