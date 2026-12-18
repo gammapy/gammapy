@@ -101,3 +101,7 @@ Status shields
 
 * .. image:: https://codecov.io/gh/gammapy/gammapy/branch/main/graph/badge.svg?style=flat
     :target: https://codecov.io/gh/gammapy/gammapy
+
+* .. image:: https://sonar-ctao.zeuthen.desy.de/api/project_badges/measure?project=gammapy_gammapy_8c1bf7fc-018a-4afd-b216-015191d282fa&metric=alert_status&token=sqb_d5e65d2007d09ab735efb27d62b895b32d28f116
+    :target: https://sonar-ctao.zeuthen.desy.de/dashboard?id=gammapy_gammapy_8c1bf7fc-018a-4afd-b216-015191d282fa
+    :alt: Quality Gate Status
