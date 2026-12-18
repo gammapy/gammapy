@@ -67,8 +67,6 @@ jobs:
       - name: Download gammapy-datasets
         if: steps.cache-gammapy-datasets.outputs.cache-hit != 'true'
         run: uv run gammapy download datasets
-      # Not via `uv run`: Ray would then ship the source tree to its workers without the
-      # gitignored compiled extension (gammapy.stats.fit_statistics_cython).
       - name: Run tests with coverage
         run: |
           .venv/bin/pytest --doctest-rst --pyargs gammapy docs --cov gammapy --cov-config=.coveragerc
