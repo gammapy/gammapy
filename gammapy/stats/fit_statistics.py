@@ -352,8 +352,12 @@ class WStatFitStatistic(FitStatistic):
     @classmethod
     def stat_sum_dataset(cls, dataset):
         """Statistic function value per bin given the current model parameters."""
-        if dataset.counts_off is None and not np.any(dataset.mask_safe.data):
-            return 0
+        if dataset.counts_off is None:
+            if dataset.mask is not None and not np.any(dataset.mask.data):
+                return 0
+            raise ValueError(
+                f"dataset {dataset.name} does not contain OFF counts and is not masked."
+            )
         else:
             stat_array = cls.stat_array_dataset(dataset)
             if dataset.mask is not None:
