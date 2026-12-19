@@ -1588,10 +1588,12 @@ class Map(abc.ABC):
             axes_names = self.geom.axes.names
 
         map_out = self.copy()
+
+        if weights is not None:
+            map_out.data *= weights.data
+
         for axis_name in axes_names:
-            map_out = map_out.reduce(
-                axis_name, func=func, keepdims=keepdims, weights=weights
-            )
+            map_out = map_out.reduce(axis_name, func=func, keepdims=keepdims)
 
         return map_out
 
