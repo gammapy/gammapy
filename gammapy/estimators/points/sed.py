@@ -437,7 +437,6 @@ class FluxCollectionEstimator:
 
     @property
     def _available_keys(self):
-        # TODO: what about 'npred' key
         keys = ["norm", "norm_ul", "ts"]
         if isinstance(self.solver, Fit):
             keys.append("norm_err")
@@ -449,7 +448,6 @@ class FluxCollectionEstimator:
         """Build an empty dictionary to store results."""
         n_sources = len(self.models)
         empty_fp_result = {key: np.zeros(n_sources) for key in self._available_keys}
-        empty_fp_result["npred"] = np.zeros(n_sources)
         return empty_fp_result
 
     @property
@@ -462,7 +460,7 @@ class FluxCollectionEstimator:
 
         Create one single template summing all frozen sources and create one template per free source with free norm.
         """
-        # TODO: can we avoid the deep copy? Does is remove the cached evaluators?
+        # TODO: can we avoid the deep copy? Does it remove the cached evaluators?
         fp_dataset = dataset.copy(name=dataset.name)
 
         source_names = set(Models(self.models).names)
@@ -513,18 +511,6 @@ class FluxCollectionEstimator:
         return bkg_model
 
     @staticmethod
-    def _compute_npred(datasets, param, model):
-        """Compute npred within the datasets masks."""
-        npred = 0
-        for kd, d in enumerate(datasets):
-            name = model.name + "_" + d.name
-            if d.evaluators[name].contributes:
-                npred_map = Map.from_geom(d.counts.geom)
-                npred_map.stack(d.evaluators[name].compute_npred())
-                npred += np.nansum(npred_map.data * d.mask.data) * param.value
-        return npred
-
-    @staticmethod
     def _compute_ts(datasets, param):
         """Test statistic against no source as null hypothesis."""
         cash = datasets.stat_sum_likelihood()
@@ -544,9 +530,6 @@ class FluxCollectionEstimator:
             norm_param = spec.norm
             norm = norm_param.value
             error = norm_param.error
-
-            npred = self._compute_npred(fp_datasets, norm_param, m)
-            fp_result["npred"][km] = npred
 
             fp_result["norm"][km] = norm
 
@@ -607,7 +590,6 @@ class FluxCollectionEstimator:
             fp_result["norm_errn"][km] = norm - percentiles["norm_errn"]
             fp_result["norm_errp"][km] = percentiles["norm_errp"] - norm
             fp_result["norm_ul"][km] = percentiles["norm_ul"]
-            fp_result["npred"][km] = self._compute_npred(fp_datasets, norm_param, m)
 
         # compute TS after norm value is set to median for all models
         for km, spec in enumerate(spectral_models.values()):
