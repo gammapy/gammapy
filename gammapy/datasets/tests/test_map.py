@@ -2468,6 +2468,16 @@ def test_peek(images):
         dataset.peek()
 
 
+@requires_data()
+def test_peek_non_square_map(caplog):
+    dataset = MapDataset.read("$GAMMAPY_DATA/fermi-3fhl-gc/fermi-3fhl-gc.fits.gz")
+
+    with mpl_plot_check():
+        dataset.peek()
+
+    assert "Ignoring fixed" not in caplog.text
+
+
 def test_create_psf_reco(geom):
     dat = MapDataset.create(geom, reco_psf=True)
     assert isinstance(dat.psf, RecoPSFMap)
