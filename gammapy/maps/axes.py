@@ -3407,7 +3407,8 @@ class LabelMapAxis:
             column = table[colname]
             if not np.issubdtype(column.dtype, np.str_):
                 raise TypeError(f"Not a valid dtype for label axis: '{column.dtype}'")
-            labels = np.unique(column.data)
+            labels, idx = np.unique(column.data, return_index=True)
+            labels = labels[np.argsort(idx)]
         else:
             raise ValueError(f"Not a supported format: {format}")
 
