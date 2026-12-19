@@ -218,6 +218,7 @@ class MockMapDataset(MockDataset):
     def __init__(self, counts, npred, mask=None):
         from gammapy.maps import RegionNDMap
 
+        self.name = "mock"
         geom = self.create_region(len(counts))
         self.counts = RegionNDMap(geom=geom, data=np.array(counts))
         self.npred = lambda: RegionNDMap(
@@ -234,6 +235,7 @@ class MockMapDatasetOnOff(MockDataset):
     def __init__(self, counts, npred_signal, counts_off, alpha, mask=None):
         from gammapy.maps import RegionNDMap
 
+        self.name = "mock"
         geom = self.create_region(len(counts))
         self.counts = RegionNDMap(geom=geom, data=np.array(counts))
         self.npred_signal = lambda: RegionNDMap(
@@ -356,6 +358,22 @@ def test_wstat_fit_statistic_with_mask(mock_map_dataset_onoff):
 
 def test_wstat_fit_statistic_with_mask_false(mock_map_dataset_onoff):
     """Test WStatFitStatistic with mask_safe handling."""
+    mask = [
+        False,
+    ] * 3
+    mock_map_dataset_onoff.mask.data = np.array(mask)
+    stat_sum = WStatFitStatistic.stat_sum_dataset(mock_map_dataset_onoff)
+    assert stat_sum == 0
+
+
+def test_wstat_no_counts_off(mock_map_dataset_onoff):
+    mock_map_dataset_onoff.counts_off = None
+
+    with pytest.raises(
+        ValueError, match="dataset mock does not contain OFF counts and is not masked."
+    ):
+        WStatFitStatistic.stat_sum_dataset(mock_map_dataset_onoff)
+
     mask = [
         False,
     ] * 3
