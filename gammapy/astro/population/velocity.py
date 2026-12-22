@@ -47,7 +47,7 @@ class FaucherKaspi2006VelocityMaxwellian(Fittable1DModel):
         """One dimensional velocity model function."""
         term1 = np.sqrt(2 / np.pi) * v**2 / sigma**3
         term2 = np.exp(-(v**2) / (2 * sigma**2))
-        return term1 * term2
+        return amplitude * term1 * term2
 
 
 class FaucherKaspi2006VelocityBimodal(Fittable1DModel):
