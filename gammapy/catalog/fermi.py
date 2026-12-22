@@ -649,6 +649,9 @@ class SourceCatalogObject4FGL(SourceCatalogObjectFermiBase):
     def lightcurve(self, interval="1-year"):
         """Lightcurve as a `~gammapy.estimators.FluxPoints` object.
 
+        The fluxes are integrated from 100 MeV to 100 GeV, see Table 12 of
+        https://arxiv.org/abs/1902.10045.
+
         Parameters
         ----------
         interval : {'1-year', '2-month'}
@@ -675,7 +678,8 @@ class SourceCatalogObject4FGL(SourceCatalogObjectFermiBase):
         else:
             raise ValueError("Time intervals available are '1-year' or '2-month'")
 
-        energy_axis = MapAxis.from_energy_edges([50, 300000] * u.MeV)
+        # The TEMIN and TEMAX keywords of the flux history columns differ from this
+        energy_axis = MapAxis.from_energy_edges([100, 100000] * u.MeV)
         geom = RegionGeom.create(region=self.position, axes=[energy_axis, time_axis])
 
         names = ["flux", "flux_errp", "flux_errn", "flux_ul", "ts"]

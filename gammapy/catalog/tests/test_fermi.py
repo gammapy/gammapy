@@ -396,6 +396,13 @@ class TestFermi4FGLObject:
         assert table["flux_errn"].unit == "cm-2 s-1"
         assert_allclose(table["flux_errn"][0], 4.437058e-8, rtol=1e-3)
 
+    @pytest.mark.parametrize("interval", ["1-year", "2-month"])
+    def test_lightcurve_energy_range(self, interval):
+        # Geminga is steady: its mean flux must match the catalog spectrum
+        lc = self.cat["4FGL J0633.9+1746"].lightcurve(interval=interval)
+        assert_allclose(lc.energy_axis.edges.to_value("MeV"), [100, 100000])
+        assert_allclose(lc.norm.data.mean(), 1, atol=0.02)
+
     def test_lightcurve_dr4(self):
         dr4 = SourceCatalog4FGL("$GAMMAPY_DATA/catalogs/fermi/gll_psc_v35.fit.gz")
         source_dr4 = dr4[self.source_name]
