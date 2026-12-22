@@ -163,13 +163,13 @@ class YusifovKucuk2004(Fittable1DModel):
 
 
 class YusifovKucuk2004B(Fittable1DModel):
-    r"""Radial distribution of the surface density of OB stars in the galaxy.
+    r"""Radial distribution of the birth surface density of neutron stars in the galaxy.
 
     .. math::
         f(r) = A \left( \frac{r}{r_{\odot}} \right) ^ a
         \exp \left[ -b \left( \frac{r}{r_{\odot}} \right) \right]
 
-    Derived empirically from OB-stars distribution.
+    Expected from the observed distribution of OB stars, the progenitors of neutron stars.
 
     Formula (17) in [1]_.
 
@@ -493,8 +493,7 @@ class FaucherSpiral(LogSpiral):
     def __call__(self, radius, blur=True, random_state="random-seed"):
         """Draw random position from spiral arm distribution.
 
-        Returns the corresponding angle theta[rad] to a given radius[kpc] and number of spiral arm.
-        Possible numbers are:
+        A spiral arm is chosen at random for each given radius. The spiral arms are:
 
         * Norma = 0,
         * Carina Sagittarius = 1,
@@ -503,6 +502,10 @@ class FaucherSpiral(LogSpiral):
 
         Parameters
         ----------
+        radius : `~astropy.units.Quantity`
+            Radius (kpc).
+        blur : bool, optional
+            Spread the positions around the spiral arm. Default is True.
         random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}
             Defines random number generator initialisation.
             Passed to `~gammapy.utils.random.get_random_state`.
@@ -510,7 +513,10 @@ class FaucherSpiral(LogSpiral):
 
         Returns
         -------
-        Returns dx and dy, if blurring= true.
+        radius, theta : `~astropy.units.Quantity`
+            Position in polar coordinates, blurred if ``blur`` is True.
+        spiralarm : `~numpy.ndarray`
+            Name of the spiral arm.
         """
         random_state = get_random_state(random_state)
 

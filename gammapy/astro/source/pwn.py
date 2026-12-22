@@ -60,7 +60,7 @@ class PWN:
     def _radius_free_expansion(self, t):
         """Radius at age t during free expansion phase.
 
-        Reference: https://ui.adsabs.harvard.edu/abs/2006ARA%26A..44...17G (Formula 8).
+        Reference: https://ui.adsabs.harvard.edu/abs/2009ApJ...703.2051G (Formula B7).
         """
         term1 = (self.snr.e_sn**3 * self.pulsar.L_0**2) / (self.snr.m_ejecta**5)
         return (1.44 * term1 ** (1.0 / 10) * t ** (6.0 / 5)).cgs
@@ -95,12 +95,17 @@ class PWN:
         .. math::
             R_{PWN}(t) = 1.44 \left(\frac{E_{SN}^3\dot{E}_0^2}
             {M_{ej}^5}\right)^{1/10}t^{6/5}
-            \text{pc}
+
+        This assumes a constant spin-down luminosity, i.e. an age well below the
+        ``tau_0`` of the pulsar. The factor 1.44 of Gelfand et al. (2009) is for the
+        ejecta profile of `~gammapy.astro.source.SNRTrueloveMcKee`. Gaensler & Slane
+        (2006) give a factor of 1.5.
 
         After the collision with the reverse shock of the SNR, the radius is
         assumed to be constant (See `~gammapy.astro.source.SNRTrueloveMcKee.radius_reverse_shock`).
 
-        Reference: https://ui.adsabs.harvard.edu/abs/2006ARA%26A..44...17G (Formula 8).
+        References: https://ui.adsabs.harvard.edu/abs/2009ApJ...703.2051G (Formula B7),
+        https://ui.adsabs.harvard.edu/abs/2006ARA%26A..44...17G (Formula 8).
 
         Parameters
         ----------

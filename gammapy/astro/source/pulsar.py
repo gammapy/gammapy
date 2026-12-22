@@ -62,7 +62,7 @@ class SimplePulsar:
 
     @property
     def magnetic_field(self):
-        r"""Magnetic field strength at the polar cap as a `~astropy.units.Quantity`.
+        r"""Equatorial surface magnetic field strength as a `~astropy.units.Quantity`.
 
         .. math:: B = 3.2 \cdot 10^{19} (P\dot{P})^{1/2} \text{ Gauss}
         """
@@ -77,7 +77,7 @@ class Pulsar:
     P_0 : float
         Period at birth.
     B : `~astropy.units.Quantity`
-        Magnetic field strength at the poles at birth (Gauss).
+        Equatorial surface magnetic field strength at birth (Gauss).
     n : float
         Spin-down braking index.
     I : float
@@ -88,7 +88,8 @@ class Pulsar:
         Age of the pulsar.
     L_0 : `~astropy.units.Quantity`, optional
         Spin-down luminosity at birth (erg s^-1). By default, it is computed
-        from ``P_0``, ``B`` and ``I``.
+        from ``P_0``, ``B`` and ``I``. A given value does not change the period
+        or ``tau_0``.
     """
 
     def __init__(
@@ -199,7 +200,7 @@ class Pulsar:
         return self.period(t) / (2 * self.period_dot(t))
 
     def magnetic_field(self, t):
-        r"""Magnetic field at polar cap.
+        r"""Equatorial surface magnetic field.
 
         .. math::
             B = 3.2 \cdot 10^{19} (P\dot{P})^{1/2} \text{ Gauss}

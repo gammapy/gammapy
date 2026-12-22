@@ -28,12 +28,14 @@ class FaucherKaspi2006VelocityMaxwellian(Fittable1DModel):
     amplitude : float
         Value of the integral.
     sigma : float
-        Velocity parameter (km s^-1).
+        Velocity parameter (km s^-1). The default is the value from [2]_.
 
     References
     ----------
     .. [1] `Faucher-Giguère and Kaspi (2006), "Birth and Evolution of Isolated Radio Pulsars"
        <https://ui.adsabs.harvard.edu/abs/2006ApJ...643..332F>`_
+    .. [2] `Hobbs et al. (2005), "A statistical study of 233 pulsar proper motions"
+       <https://ui.adsabs.harvard.edu/abs/2005MNRAS.360..974H>`_
     """
 
     amplitude = Parameter(default=1.0)
@@ -58,7 +60,8 @@ class FaucherKaspi2006VelocityBimodal(Fittable1DModel):
         \exp \left(-\frac{v^2}{2\sigma_1^2} \right) + \frac{1-w}{\sigma_2^3}
         \exp \left(-\frac{v^2}{2\sigma_2^2} \right) \right]
 
-    Formula (7) in [1]_.
+    Distribution of the three-dimensional velocity for formula (7) in [1]_, which
+    describes one velocity component.
 
     Parameters
     ----------
@@ -97,7 +100,7 @@ class FaucherKaspi2006VelocityBimodal(Fittable1DModel):
 
 
 class Paczynski1990Velocity(Fittable1DModel):
-    r"""Distribution by Lyne 1982 and adopted by Paczynski and Faucher.
+    r"""Pulsar velocity distribution introduced by Paczynski.
 
     .. math::
         f(v) = A\frac{4}{\pi} \frac{1}{v_0 \left[1 + (v / v_0) ^ 2 \right] ^ 2}
@@ -109,12 +112,15 @@ class Paczynski1990Velocity(Fittable1DModel):
     amplitude : float
         Value of the integral.
     v_0 : float
-        Velocity parameter (km s^-1).
+        Velocity parameter (km s^-1). The default is the value from Table 1 in [2]_,
+        while [1]_ uses 270 km s^-1.
 
     References
     ----------
     .. [1] `Paczynski (1990), "A Test of the Galactic Origin of Gamma-Ray Bursts"
        <https://ui.adsabs.harvard.edu/abs/1990ApJ...348..485P>`_
+    .. [2] `Faucher-Giguère and Kaspi (2006), "Birth and Evolution of Isolated Radio Pulsars"
+       <https://ui.adsabs.harvard.edu/abs/2006ApJ...643..332F>`_
     """
 
     amplitude = Parameter(default=1.0)

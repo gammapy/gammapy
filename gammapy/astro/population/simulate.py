@@ -107,14 +107,14 @@ def make_catalog_random_positions_sphere(
         Minimum and maximum distance. Default is "0 pc" and "1 pc", respectively.
     random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}
         Defines random number generator initialisation.
-        Default is "random-state".
+        Default is "random-seed".
         Passed to `~gammapy.utils.random.get_random_state`.
 
     Returns
     -------
     catalog : `~astropy.table.Table`
         Table with 3D position spherical coordinates.
-        Columns: lon (deg), lat (deg), distance(pc).
+        Columns: lon (rad), lat (rad), distance (pc).
     """
     distance_min = Quantity(distance_min).to_value("pc")
     distance_max = Quantity(distance_max).to_value("pc")
@@ -171,7 +171,7 @@ def make_base_catalog_galactic(
         Default is "1 cm-3".
     random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}
         Defines random number generator initialisation.
-        Default is "random-state".
+        Default is "random-seed".
         Passed to `~gammapy.utils.random.get_random_state`.
 
     Returns
@@ -365,7 +365,7 @@ def add_pulsar_parameters(
     table["L_PSR"] = Column(l_psr, unit="erg s-1")
     table["L0_PSR"] = Column(l0_psr, unit="erg s-1")
     table["B_PSR"] = Column(
-        b_psr, unit="Gauss", description="Pulsar magnetic field at the poles"
+        b_psr, unit="Gauss", description="Pulsar equatorial surface magnetic field"
     )
     return table
 
