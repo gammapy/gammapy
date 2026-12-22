@@ -841,6 +841,7 @@ class FluxPoints(FluxMaps):
             else:
                 axis = self.geom.axes[axis_name]
 
+            axis_profiles = axis
             if isinstance(axis, TimeMapAxis) and not axis.is_contiguous:
                 axis = axis.to_contiguous()
 
@@ -876,17 +877,20 @@ class FluxPoints(FluxMaps):
 
             z = ts.interp_by_coord(coords, values_scale="stat-profile")
 
-            # Profiles with their own norm values are not plotted outside of these
-            for idx, stat_scan in enumerate(ts.data.reshape((axis.nbin, -1))):
-                valid = np.isfinite(stat_scan)
-                if 2 < valid.sum() < len(valid):
+            # Profiles with their own norm values are not plotted outside of these.
+            # There is no profile in the gaps of a time axis.
+            norm = np.broadcast_to(norm, z.shape)
+            stat_scan = ts.data.reshape((axis_profiles.nbin, -1))
+            for idx_z, idx in enumerate(axis_profiles.coord_to_idx(axis.center)):
+                valid = np.isfinite(stat_scan[idx])
+                if idx >= 0 and 2 < valid.sum() < len(valid):
                     interp = interp1d(
                         norm_scan[valid],
-                        stat_scan[valid],
+                        stat_scan[idx][valid],
                         kind="quadratic",
                         bounds_error=False,
                     )
-                    z[idx] = interp(norm[idx])
+                    z[idx_z] = interp(norm[idx_z])
 
             kwargs.setdefault("vmax", 0)
             kwargs.setdefault("vmin", -4)

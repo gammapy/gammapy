@@ -583,6 +583,39 @@ def test_likelihood_sed_plot_ts_profiles():
         assert_allclose(value, expected, atol=1e-6)
 
 
+@pytest.mark.parametrize("time_min", [[0, 1], [0, 3]], ids=["contiguous", "gap"])
+def test_likelihood_lightcurve_plot_ts_profiles(time_min):
+    table = likelihood_sed_table("loglike")
+    table_lc = Table({"time_min": time_min, "time_max": np.add(time_min, 1)})
+    table_lc.meta.update({"MJDREFI": 60000, "MJDREFF": 0.0, "TIMESYS": "tt"})
+    table_lc.meta.update({"TIMEUNIT": "d", "SED_TYPE": "likelihood"})
+    for name in table.colnames:
+        column = table[name][:, np.newaxis]
+        if name.startswith(("e_", "ref_")):  # one energy bin for both times
+            column[1] = column[0]
+        table_lc[name] = column
+
+    lc = FluxPoints.from_table(table_lc, reference_model=PowerLawSpectralModel())
+    with mpl_plot_check():
+        ax = lc.plot_ts_profiles(sed_type="dnde", vmin=-10)
+
+    mesh = ax.collections[0]
+    n_time = 2 if time_min[1] == 1 else 3
+    values = (
+        np.ma.filled(mesh.get_array().astype(float), np.nan).reshape((-1, n_time)).T
+    )
+    edges = mesh.get_coordinates()[:, 0, 1]
+    dnde_ref = lc.dnde_ref.squeeze().to_value("TeV-1 s-1 cm-2")
+    norm_plot = (edges[1:] + edges[:-1]) / 2 / dnde_ref
+    for value, norm, norm_err in zip(values[[0, -1]], [2, 10], [1, 5]):
+        expected = -(((norm_plot - norm) / norm_err) ** 2)
+        expected[norm_plot > norm + 2 * norm_err] = np.nan
+        assert_allclose(value, expected, atol=1e-6)
+
+    # nothing is plotted in the gap
+    assert np.all(np.isnan(values[1:-1]))
+
+
 def test_likelihood_sed_resample_axis():
     fp = FluxPoints.from_table(likelihood_sed_table("loglike"), sed_type="likelihood")
     axis = MapAxis.from_energy_edges([1, 100] * u.GeV)
