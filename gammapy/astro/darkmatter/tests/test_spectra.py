@@ -191,6 +191,40 @@ def test_from_dict_old_field_names(annihilation, unit):
     assert new_model.channel == model.channel
 
 
+@requires_data()
+@pytest.mark.parametrize(
+    "model_type, unit",
+    [
+        ("DarkMatterAnnihilationSpectralModel", "GeV2 cm-5"),
+        ("DarkMatterDecaySpectralModel", "GeV cm-2"),
+    ],
+)
+def test_from_dict_v2p0_uses_pppc4(model_type, unit):
+    """Models written up to v2.0 have no ``source``, their table was PPPC4."""
+    data = {
+        "spectral": {
+            "type": model_type,
+            "parameters": [{"name": "scale", "value": 1.0}],
+            "channel": "b",
+            "mass": "150 TeV" if "Decay" in model_type else "1 TeV",
+            "jfactor": f"1e19 {unit}",
+            "z": 0,
+        }
+    }
+    with pytest.warns(GammapyDeprecationWarning):
+        model = DarkMatterSpectralModel.from_dict(data)
+
+    expected = DarkMatterSpectralModel(
+        mDM=model.mDM,
+        channel="b",
+        factor=1e19 * u.Unit(unit),
+        source="pppc4",
+        annihilation="Decay" not in model_type,
+    )
+    assert model.primary_flux.source == "pppc4"
+    assert_quantity_allclose(model(0.3 * u.TeV), expected(0.3 * u.TeV))
+
+
 def test_custom_source_file_empty(tmp_path):
     empty_file = tmp_path / "empty_spectra.dat"
     empty_file.touch()

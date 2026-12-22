@@ -885,11 +885,15 @@ class DarkMatterSpectralModel(SpectralModel):
 
         pf_data = data.pop("primary_flux", None)
         if pf_data is None:
-            # Old format: primary flux rebuilt from the flat fields
+            # Old format: primary flux rebuilt from the flat fields. PPPC4 was the
+            # only table up to v2.0, without a ``source`` field, and the default in v2.1.
+            mass = u.Quantity(data["mDM"])
+            if not data.get("annihilation", default_annihilation):
+                mass = mass / 2
             primary_flux = ContinuumPrimaryFlux(
-                data["mDM"],
+                mass,
                 channel=data["channel"],
-                source=data.get("source"),
+                source=data.get("source") or "pppc4",
                 mapping_dict=data.get("mapping_dict"),
             )
         else:
