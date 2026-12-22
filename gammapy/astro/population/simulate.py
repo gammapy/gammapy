@@ -304,7 +304,7 @@ def add_snr_parameters(table):
 
 def add_pulsar_parameters(
     table,
-    B_mean=12.05,
+    B_mean=12.65,
     B_stdv=0.55,
     P_mean=0.3,
     P_stdv=0.15,
@@ -312,22 +312,36 @@ def add_pulsar_parameters(
 ):
     """Add pulsar parameters to the table.
 
-    For the initial normal distribution of period and logB is given with
-    the default values.
+    The birth period and the logarithm of the equatorial surface magnetic field
+    are drawn from normal distributions. The default values are the ones of
+    the optimal model in Table 6 of [1]_.
 
     Parameters
     ----------
+    table : `~astropy.table.Table`
+        Table that requires at least the column "age" to be defined.
     B_mean : float, optional
-        The mean magnetic field. Default is 12.05 (log Gauss).
+        The mean of log10(B / Gauss). Default is 12.65.
     B_stdv : float, optional
-        The standard deviation magnetic field. Default is 0.55.
+        The standard deviation of log10(B / Gauss). Default is 0.55.
     P_mean : float, optional
-        The mean period. Default is 0.3 (seconds).
+        The mean of the birth period. Default is 0.3 (seconds).
     P_stdv : float, optional
-        The standard deviation period. Default is 0.15.
+        The standard deviation of the birth period. Default is 0.15 (seconds).
     random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}
         Defines random number generator initialisation.
         Passed to `~gammapy.utils.random.get_random_state`.
+
+    Returns
+    -------
+    table : `~astropy.table.Table`
+        Table with the additional columns "P0", "P1", "P0_birth", "P1_birth",
+        "CharAge", "Tau0", "L_PSR", "L0_PSR" and "B_PSR".
+
+    References
+    ----------
+    .. [1] `Faucher-Giguère and Kaspi (2006), "Birth and Evolution of Isolated Radio Pulsars"
+       <https://ui.adsabs.harvard.edu/abs/2006ApJ...643..332F>`_
     """
     random_state = get_random_state(random_state)
     # Read relevant columns

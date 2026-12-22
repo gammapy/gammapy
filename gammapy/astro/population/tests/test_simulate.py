@@ -1,7 +1,7 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 import numpy as np
 from numpy.testing import assert_allclose, assert_equal
-from scipy.stats import kstest, truncnorm
+from scipy.stats import kstest, norm, truncnorm
 import astropy.units as u
 from astropy.table import Table
 from gammapy.astro.population import (
@@ -128,28 +128,28 @@ def test_add_pulsar_parameters():
     assert table["age"].unit == "yr"
     assert_allclose(table["age"], [100, 1000])
     assert table["P0"].unit == "s"
-    assert_allclose(table["P0"], [0.322438, 0.416309], atol=1e-5)
+    assert_allclose(table["P0"], [0.324563, 0.713755], atol=1e-5)
     assert table["P1"].unit == ""
-    assert_allclose(table["P1"], [4.548468e-14, 8.615221e-13], rtol=1e-5)
+    assert_allclose(table["P1"], [7.161651e-13, 7.964034e-12], rtol=1e-5)
     assert table["P0_birth"].unit == "s"
     assert_allclose(table["P0_birth"], [0.322295, 0.388171], atol=1e-5)
     assert table["P1_birth"].unit == ""
-    assert_allclose(table["P1_birth"], [4.550494e-14, 9.239739e-13], rtol=1e-5)
+    assert_allclose(table["P1_birth"], [7.212047e-13, 1.464400e-11], rtol=1e-5)
     assert table["CharAge"].unit == "yr"
-    assert_allclose(table["CharAge"], [1.123175e05, 7.656244e03], rtol=1e-5)
+    assert_allclose(table["CharAge"], [7.180448e03, 1.419981e03], rtol=1e-5)
     assert table["Tau0"].unit == "yr"
-    assert_allclose(table["Tau0"], [1.122175e05, 6.656244e03], rtol=1e-5)
+    assert_allclose(table["Tau0"], [7.080448e03, 4.199806e02], rtol=1e-5)
     assert table["L_PSR"].unit == "erg / s"
-    assert_allclose(table["L_PSR"], [5.356546e34, 4.713872e35], rtol=1e-5)
+    assert_allclose(table["L_PSR"], [8.269455e35, 8.646581e35], rtol=1e-5)
     assert table["L0_PSR"].unit == "erg / s"
-    assert_allclose(table["L0_PSR"], [5.366097e34, 6.236642e35], rtol=1e-5)
+    assert_allclose(table["L0_PSR"], [8.504690e35, 9.884412e36], rtol=1e-5)
     assert table["B_PSR"].unit == "G"
-    assert_allclose(table["B_PSR"], [3.875305e12, 1.916422e13], rtol=1e-5)
+    assert_allclose(table["B_PSR"], [1.542787e13, 7.629415e13], rtol=1e-5)
 
 
-def test_add_pulsar_parameters_birth_period():
-    # Faucher-Giguère & Kaspi (2006), Sect. 3.2.2: normal distribution without
-    # negative periods
+def test_add_pulsar_parameters_distributions():
+    # Faucher-Giguère & Kaspi (2006), Sect. 3.2.2 and Table 6: normal distributions
+    # of the birth period, without negative periods, and of log10(B)
     table = Table({"age": np.full(100_000, 1000) * u.yr})
     table = add_pulsar_parameters(table, random_state=0)
 
@@ -157,6 +157,8 @@ def test_add_pulsar_parameters_birth_period():
     assert np.all(np.isfinite(table["L0_PSR"]))
     expected = truncnorm(a=-0.3 / 0.15, b=np.inf, loc=0.3, scale=0.15)
     assert kstest(table["P0_birth"], expected.cdf).pvalue > 1e-3
+    expected = norm(loc=12.65, scale=0.55)
+    assert kstest(np.log10(table["B_PSR"]), expected.cdf).pvalue > 1e-3
 
 
 def test_add_pwn_parameters():
@@ -172,7 +174,7 @@ def test_add_pwn_parameters():
 
     assert table["r_out_PWN"].shape == (10,)
     assert table["r_out_PWN"].unit == "pc"
-    assert_allclose(d["r_out_PWN"], 0.589068, atol=1e-4)
+    assert_allclose(d["r_out_PWN"], 0.955062, atol=1e-4)
 
 
 def test_add_observed_parameters():
@@ -215,6 +217,6 @@ def test_chain_all():
     assert len(table.colnames) == 34
 
     assert table["r_out_PWN"].unit == "pc"
-    assert_allclose(d["r_out_PWN"], 0.589068, atol=1e-4)
+    assert_allclose(d["r_out_PWN"], 0.955062, atol=1e-4)
     assert table["RA"].unit == "deg"
     assert_allclose(d["RA"], 110.964456, atol=1e-5)
