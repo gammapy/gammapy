@@ -1,4 +1,6 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
+import pytest
+import numpy as np
 import scipy.integrate
 from numpy.testing import assert_allclose
 from astropy.table import Table
@@ -103,3 +105,23 @@ def test_Pulsar_L_0():
     assert_quantity_allclose(pulsar.luminosity_spindown("0 yr"), L_0)
     assert_quantity_allclose(pulsar.luminosity_spindown(tau_0), L_0 / 4)
     assert_quantity_allclose(pulsar.energy_integrated(tau_0), L_0 * tau_0 / 2)
+
+
+@pytest.mark.parametrize("n", [2, 2.5, 3])
+def test_Pulsar_braking_index(n):
+    """Test relations that are exact for any braking index"""
+    pulsar = Pulsar(P_0="0.1 s", B="1e12 G", n=n)
+    age = Quantity([1e3, 1e4, 1e5, 1e6], "yr")
+    P_0, P, P_dot = pulsar.P_0, pulsar.period(age), pulsar.period_dot(age)
+
+    # Gaensler & Slane (2006), Formula 2
+    age_from_period = P / ((n - 1) * P_dot) * (1 - (P_0 / P) ** (n - 1))
+    assert_quantity_allclose(age_from_period, age)
+
+    simple_pulsar = SimplePulsar(P=P, P_dot=P_dot)
+    luminosity = pulsar.luminosity_spindown(age)
+    assert_quantity_allclose(luminosity, simple_pulsar.luminosity_spindown)
+
+    # The released energy is the loss of rotational energy
+    energy = 2 * np.pi**2 * pulsar.I * (1 / P_0**2 - 1 / P**2)
+    assert_quantity_allclose(pulsar.energy_integrated(age), energy)
