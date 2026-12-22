@@ -158,8 +158,8 @@ def make_base_catalog_galactic(
         Radial surface density distribution of sources.
         Default is "YK04".
     vel_dis : callable, optional
-        Proper motion velocity distribution of sources.
-        Default is "H05".
+        Distribution of the absolute birth velocity of sources. The direction
+        is isotropic. Default is "H05".
     max_age : `~astropy.units.Quantity`, optional
         Maximal age of the source.
         Default is "1e6 yr".
@@ -230,8 +230,8 @@ def make_base_catalog_galactic(
     )
     v = Quantity(v, "km/s")
 
-    # Draw random direction of initial velocity
-    theta = Quantity(random_state.uniform(0, np.pi, x.size), "rad")
+    # Draw random direction of initial velocity, isotropic on the sphere
+    theta = Quantity(np.arccos(random_state.uniform(-1, 1, x.size)), "rad")
     phi = Quantity(random_state.uniform(0, 2 * np.pi, x.size), "rad")
 
     # Compute new position
