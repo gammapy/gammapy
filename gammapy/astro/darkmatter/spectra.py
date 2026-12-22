@@ -199,8 +199,8 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
         "dNdLog10x[ZL]": "ZL",
         "dNdLog10x[ZT]": "ZT",
         "dNdLog10x[H]": "h",
-        "dNdLog10x[aZ]": None,  # does not exist in PPPC4
-        "dNdLog10x[HZ]": None,  # does not exist in PPPC4
+        "dNdLog10x[aZ]": "aZ",  # does not exist in PPPC4
+        "dNdLog10x[HZ]": "HZ",  # does not exist in PPPC4
     }
 
     tag = ["ContinuumPrimaryFlux", "dm-pf"]

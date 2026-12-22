@@ -113,6 +113,31 @@ def test_primary_flux_cosmixs():
 
 
 @requires_data()
+@pytest.mark.parametrize("source", ["cosmixs", "pppc4"])
+def test_primary_flux_all_channels(source):
+    """Every channel of a table can be evaluated, the others name an alternative."""
+    unavailable = ContinuumPrimaryFlux._unavailable_channels[source]
+    for channel in ContinuumPrimaryFlux.channel_registry:
+        if channel in unavailable:
+            with pytest.raises(ValueError, match="is not available"):
+                ContinuumPrimaryFlux(channel=channel, mDM=1 * u.TeV, source=source)
+        else:
+            flux = ContinuumPrimaryFlux(channel=channel, mDM=1 * u.TeV, source=source)
+            assert flux(10 * u.GeV) > 0 / u.GeV
+
+
+@requires_data()
+def test_primary_flux_cosmixs_hz():
+    """A Higgs and a Z boson give the mean of the channels "h" and "Z"."""
+    energy = [1, 10, 100] * u.GeV
+    hz, h, z = [
+        ContinuumPrimaryFlux(channel=channel, mDM=1 * u.TeV, source="cosmixs")(energy)
+        for channel in ["HZ", "h", "Z"]
+    ]
+    assert_quantity_allclose(hz, (h + z) / 2, rtol=0.01)
+
+
+@requires_data()
 def test_resolve_table_path_unknown_source(monkeypatch):
     flux = ContinuumPrimaryFlux(mDM=1 * u.TeV, channel="b", source="pppc4")
     flux._source = "unknown_predefined"
