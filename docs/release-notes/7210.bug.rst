@@ -1,0 +1,1 @@
+Fix the population and source models in ``gammapy.astro`` to follow the cited papers, including the sky positions and velocities of simulated sources, the default ``B_mean`` of `~gammapy.astro.population.add_pulsar_parameters`, the characteristic age of `~gammapy.astro.source.Pulsar` and the radius of `~gammapy.astro.source.PWN`.
