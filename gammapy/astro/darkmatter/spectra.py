@@ -268,16 +268,17 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
         mass_axis = MapAxis.from_nodes(masses, name="mass", interp="log", unit="GeV")
         log10x_axis = MapAxis.from_nodes(log10x, name="energy_true")
 
-        channel_name = self.channel_registry[self.channel]
         geom = RegionGeom(region=None, axes=[log10x_axis, mass_axis])
-        region_map = Map.from_geom(
-            geom=geom, data=self.table[channel_name].reshape(geom.data_shape)
-        )
+        region_map = Map.from_geom(geom=geom, data=self._table_values(geom.data_shape))
 
         interp_kwargs = {"extrapolate": True, "fill_value": 0, "values_scale": "lin"}
         super().__init__(region_map, interp_kwargs=interp_kwargs)
         self.mDM = mDM
         self.mass.frozen = True
+
+    def _table_values(self, shape):
+        """Table column of the current channel, with the shape of the map data."""
+        return np.array(self.table[self.channel_registry[self.channel]]).reshape(shape)
 
     def _resolve_table_path(self):
         """Resolve and validate the path to the spectra data file."""
@@ -462,6 +463,11 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
                     )
 
             self._channel = channel
+
+            # after the initialisation the template has to follow the channel
+            region_map = getattr(self, "_map", None)
+            if region_map is not None:
+                region_map.data = self._table_values(region_map.data.shape)
 
     @property
     def mapping_dict(self):
@@ -701,6 +707,9 @@ class DarkMatterSpectralModel(SpectralModel):
         self.source = source
         self.mapping_dict = mapping_dict
         if primary_flux is not None:
+            if hasattr(primary_flux, "channel") or hasattr(primary_flux, "mDM"):
+                # set channel and mass on a copy, not on the object of the user
+                primary_flux = copy.deepcopy(primary_flux)
             if hasattr(primary_flux, "channel"):
                 primary_flux.channel = channel
             if hasattr(primary_flux, "mDM"):

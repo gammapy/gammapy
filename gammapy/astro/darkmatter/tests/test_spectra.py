@@ -146,6 +146,32 @@ def test_resolve_table_path_unknown_source(monkeypatch):
 
 
 @requires_data()
+def test_primary_flux_set_channel():
+    energy = 300 * u.GeV
+    flux = ContinuumPrimaryFlux(channel="b", mDM=1 * u.TeV)
+    expected = ContinuumPrimaryFlux(channel="tau", mDM=1 * u.TeV)(energy)
+
+    flux.channel = "tau"
+    assert_quantity_allclose(flux(energy), expected)
+
+
+@requires_data()
+def test_dm_spectral_model_primary_flux_consistent():
+    energy = 300 * u.GeV
+    flux = ContinuumPrimaryFlux(channel="b", mDM=1 * u.TeV)
+    model = DarkMatterSpectralModel(channel="b", mDM=1 * u.TeV, primary_flux=flux)
+    value = model(energy)
+
+    # the model selects the channel and mass of its own copy of the primary flux
+    other = DarkMatterSpectralModel(channel="tau", mDM=2 * u.TeV, primary_flux=flux)
+    expected = DarkMatterSpectralModel(channel="tau", mDM=2 * u.TeV)
+    assert_quantity_allclose(other(energy), expected(energy))
+    assert flux.channel == "b"
+    assert_quantity_allclose(flux.mDM, 1 * u.TeV)
+    assert_quantity_allclose(model(energy), value)
+
+
+@requires_data()
 def test_continuum_to_from_dict_roundtrip():
     flux = ContinuumPrimaryFlux(channel="W", mDM=1 * u.TeV)
     data = flux.to_dict()
