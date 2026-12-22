@@ -1,5 +1,4 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
-from gammapy.catalog.fermi import SourceCatalog4FHL
 import pytest
 import numpy as np
 from numpy.testing import assert_allclose
@@ -7,12 +6,14 @@ from astropy import units as u
 from astropy.time import Time
 from astropy.utils.data import get_pkg_data_filename
 from gammapy.catalog import (
+    CATALOG_REGISTRY,
     SourceCatalog2FHL,
     SourceCatalog2PC,
     SourceCatalog3FGL,
     SourceCatalog3FHL,
     SourceCatalog3PC,
     SourceCatalog4FGL,
+    SourceCatalog4FHL,
 )
 from gammapy.modeling.models import (
     ExpCutoffPowerLaw3FGLSpectralModel,
@@ -655,6 +656,9 @@ class TestFermi4FHLObject:
         cls.cat = SourceCatalog4FHL()
         cls.source_name = "4FHL J0001.4-4153"  # first entry in the catalog
         cls.source = cls.cat[cls.source_name]
+
+    def test_registry(self):
+        assert CATALOG_REGISTRY.get_cls("4fhl") is SourceCatalog4FHL
 
     def test_name(self):
         assert self.source.name == self.source_name

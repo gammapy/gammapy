@@ -30,12 +30,14 @@ __all__ = [
     "SourceCatalog3FGL",
     "SourceCatalog3FHL",
     "SourceCatalog4FGL",
+    "SourceCatalog4FHL",
     "SourceCatalog2PC",
     "SourceCatalog3PC",
     "SourceCatalogObject2FHL",
     "SourceCatalogObject3FGL",
     "SourceCatalogObject3FHL",
     "SourceCatalogObject4FGL",
+    "SourceCatalogObject4FHL",
     "SourceCatalogObject2PC",
     "SourceCatalogObject3PC",
 ]
@@ -1378,7 +1380,10 @@ class SourceCatalogObject3FHL(SourceCatalogObjectFermiBase):
 
 
 class SourceCatalogObject4FHL(SourceCatalogObjectFermiBase):
-    """One source from the Fermi-LAT 4FHL catalog."""
+    """One source from the Fermi-LAT 4FHL catalog.
+
+    Catalog is represented by `~gammapy.catalog.SourceCatalog4FHL`.
+    """
 
     asso = ["ASSOC", "4FGL", "2FHL", "3FHL", "TeV"]
     _energy_edges = u.Quantity([50, 171, 585, 2000], "GeV")
