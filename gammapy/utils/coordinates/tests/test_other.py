@@ -44,3 +44,6 @@ def test_galactic_frame():
     assert_allclose(
         v_glon.to_value("deg / Myr"), v_glon_ref.to_value("deg / Myr"), atol=1e-4
     )
+    assert_allclose(
+        v_glat.to_value("deg / Myr"), ref.pm_b.to_value("deg / Myr"), atol=1e-4
+    )

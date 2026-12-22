@@ -88,9 +88,8 @@ def velocity_glon_glat(x, y, z, vx, vy, vz):
     r = np.sqrt(x**2 + y_prime**2)
 
     v_glon = (y_prime * vx + x * vy) / r**2
-    v_glat = vz / (np.sqrt(1 - (z / d) ** 2) * d) - np.sqrt(
-        vx**2 + vy**2 + vz**2
-    ) * z / (np.sqrt(1 - (z / d) ** 2) * d**2)
+    v_radial = (x * vx - y_prime * vy + z * vz) / d
+    v_glat = (vz - v_radial * z / d) / r
     return v_glon * Unit("rad"), v_glat * Unit("rad")
 
 

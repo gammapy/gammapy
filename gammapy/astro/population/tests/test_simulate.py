@@ -169,7 +169,7 @@ def test_add_observed_parameters():
     assert table["VGLON"].unit == "deg / Myr"
     assert_allclose(d["VGLON"], -1.357491, atol=1e-5)
     assert table["VGLAT"].unit == "deg / Myr"
-    assert_allclose(d["VGLAT"], -0.340727, atol=1e-5)
+    assert_allclose(d["VGLAT"], -0.337348, atol=1e-5)
     assert table["RA"].unit == "deg"
     assert_allclose(d["RA"], 212.775458, atol=1e-5)
     assert table["DEC"].unit == "deg"
