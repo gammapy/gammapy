@@ -58,7 +58,10 @@ def get_nonentry_key(key):
 def compute_flux_points_ul(quantity, quantity_errp):
     """Compute UL value for fermi flux points.
 
-    See https://arxiv.org/pdf/1501.02003.pdf (page 30).
+    For TS < 1 the lower error in the 3FGL, 3FHL and 4FGL catalogs is null, and
+    the upper error is half the distance from the best-fit flux to the 95%
+    Bayesian upper limit, see https://arxiv.org/pdf/1501.02003.pdf (page 30).
+    The 4FHL catalog gives the upper limit itself instead.
     """
     return 2 * quantity_errp + quantity
 
@@ -1474,65 +1477,33 @@ class SourceCatalogObject4FHL(SourceCatalogObjectFermiBase):
 
     @property
     def flux_points_table(self):
-        d = self.data
+        """Flux points as a `~astropy.table.Table`.
 
+        Where the catalog flux is null, its uncertainty is the 95% Bayesian upper
+        limit (Table 2, note b of https://arxiv.org/abs/2609.31457). Only these
+        bands are upper limits, and their flux is set to zero. All other bands
+        have a measured flux with a symmetric 1 sigma error.
+        """
         table = Table()
         table.meta.update(self.flux_points_meta)
-
         table["e_min"] = self._energy_edges[:-1]
         table["e_max"] = self._energy_edges[1:]
 
-        flux = []
-        flux_err = []
-        flux_ul = []
-        sqrt_ts = []
-        is_ul = []
+        flux = self._get_flux_values("Flux")
+        flux_err = self._get_flux_values("Unc_Flux")
 
-        flux_unit = u.Unit("cm-2 s-1")
+        # A null flux is read as zero
+        is_ul = ~(flux.value > 0)
 
-        for suffix in self._energy_edges_suffix:
-            f = d[f"Flux{suffix}GeV"]
-            f_unc = d[f"Unc_Flux{suffix}GeV"]
-            ts = d[f"Sqrt_TS{suffix}GeV"]
+        table["flux"] = flux
+        for name in ["flux_errn", "flux_errp", "flux_ul"]:
+            table[name] = flux_err
 
-            # Check whether the flux itself is masked
-            masked = np.ma.is_masked(f)
-
-            # 4FHL: sqrt(TS) < 2 is considered a non-detection
-            undetected = masked or ts < 2
-
-            is_ul.append(undetected)
-
-            # Extract plain numerical values
-            if np.ma.is_masked(ts):
-                sqrt_ts.append(0.0)
-            else:
-                sqrt_ts.append(float(ts))
-
-            if undetected:
-                # Flux is set to zero for an upper-limit bin
-                flux.append(0.0)
-
-                # Unc_Flux contains the upper-limit value
-                if np.ma.is_masked(f_unc):
-                    flux_ul.append(np.nan)
-                else:
-                    flux_ul.append(f_unc.to_value(flux_unit))
-
-                flux_err.append(np.nan)
-            else:
-                flux.append(f.to_value(flux_unit))
-                flux_err.append(f_unc.to_value(flux_unit))
-                flux_ul.append(np.nan)
-
-        table["flux"] = u.Quantity(flux, flux_unit)
-        table["flux_errn"] = u.Quantity(flux_err, flux_unit)
-        table["flux_errp"] = u.Quantity(flux_err, flux_unit)
-        table["flux_ul"] = u.Quantity(flux_ul, flux_unit)
-
-        table["is_ul"] = np.asarray(is_ul, dtype=bool)
-        table["sqrt_ts"] = np.asarray(sqrt_ts)
-
+        table["flux_errn"][is_ul] = np.nan
+        table["flux_errp"][is_ul] = np.nan
+        table["flux_ul"][~is_ul] = np.nan
+        table["is_ul"] = is_ul
+        table["sqrt_ts"] = self._get_sqrt_ts()
         return table
 
     def _get_flux_values(self, prefix, unit="cm-2 s-1"):

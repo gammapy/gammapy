@@ -708,6 +708,23 @@ class TestFermi4FHLObject:
         desired = [4.67781803e-12, 1.75178524e-12, 0.00000000e00]
         assert_allclose(flux_points.flux.data[:, 0, 0], desired, rtol=1e-3)
 
+    def test_flux_points_upper_limit(self):
+        source = self.cat["4FHL J0033.6-1921"]
+        table = source.flux_points_table
+
+        # 171 - 585 GeV has a measured flux with sqrt(TS) = 1.2, and
+        # 585 - 2000 GeV a null flux, see Table 2, note b of arXiv:2609.31457
+        assert_allclose(table["sqrt_ts"], [17.308, 1.2106, 0], rtol=1e-4)
+        assert_allclose(table["is_ul"], [False, False, True])
+        assert_allclose(table["flux"], [3.5427e-11, 1.5463e-12, 0], rtol=1e-4)
+        for name in ["flux_errn", "flux_errp"]:
+            assert_allclose(table[name], [6.7406e-12, 1.7722e-12, np.nan], rtol=1e-4)
+        assert_allclose(table["flux_ul"], [np.nan, np.nan, 5.4052e-12], rtol=1e-4)
+
+        # The threshold in the metadata selects the same upper limits
+        threshold = table.meta["sqrt_ts_threshold_ul"]
+        assert_allclose(table["sqrt_ts"] < threshold, table["is_ul"])
+
     def test_alias(self):
         for name in [
             "2MASS J00013275-4155252",
