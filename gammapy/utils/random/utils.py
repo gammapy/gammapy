@@ -38,18 +38,37 @@ def pdf(func):
 
 
 def draw(low, high, size, dist, random_state="random-seed", *args, **kwargs):
-    """Allow drawing of random numbers from any distribution."""
-    from .inverse_cdf import InverseCDFSampler
+    """Draw random numbers from any one-dimensional distribution.
 
-    n = 1000
-    x = np.linspace(low, high, n)
+    The distribution is evaluated at the centers of 1000 bins between ``low`` and
+    ``high`` and assumed to be constant within each bin.
 
-    pdf = dist(x)
-    sampler = InverseCDFSampler(pdf=pdf, random_state=random_state)
+    Parameters
+    ----------
+    low, high : float
+        Limits of the range.
+    size : int
+        Number of samples to draw.
+    dist : callable
+        Distribution to sample. It does not have to be normalized.
+    random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}, optional
+        Defines random number generator initialisation.
+        Passed to `~gammapy.utils.random.get_random_state`.
+        Default is "random-seed".
 
-    idx = sampler.sample(size)
-    x_sampled = np.interp(idx, np.arange(n), x)
-    return np.squeeze(x_sampled)
+    Returns
+    -------
+    x : `~numpy.ndarray`
+        Array of samples.
+    """
+    random_state = get_random_state(random_state)
+
+    edges = np.linspace(low, high, 1001)
+    centers = (edges[:-1] + edges[1:]) / 2
+
+    # cumulative distribution at the bin edges
+    cdf = np.insert(np.cumsum(dist(centers)), 0, 0)
+    return np.interp(random_state.uniform(size=size), cdf / cdf[-1], edges)
 
 
 def get_random_state(init):
