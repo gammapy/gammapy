@@ -35,10 +35,29 @@ def polar(x, y):
 def galactic(x, y, z, obs_pos=None):
     """Compute galactic coordinates lon, lat and distance.
 
-    For given position in cartesian coordinates (kpc).
+    For given position in cartesian coordinates (kpc). The frame is the one from
+    Section 3.1 of [1]_, with the Galactic center at the origin, the Sun at
+    (0, 8.5, 0) kpc and the x, y and z axes parallel to (l, b) = (90, 0), (180, 0)
+    and (0, 90) deg.
+
+    Parameters
+    ----------
+    x, y, z : `~astropy.units.Quantity`
+        Position in x, y, z direction.
+    obs_pos : tuple, optional
+        Not used. The observer is always at the position of the Sun.
+
+    Returns
+    -------
+    d, glon, glat : `~astropy.units.Quantity`
+        Distance from the Sun, Galactic longitude and latitude.
+
+    References
+    ----------
+    .. [1] `Faucher-Giguère and Kaspi (2006), "Birth and Evolution of Isolated Radio Pulsars"
+       <https://ui.adsabs.harvard.edu/abs/2006ApJ...643..332F>`_
     """
-    obs_pos = obs_pos or [D_SUN_TO_GALACTIC_CENTER, 0, 0]
-    y_prime = y + D_SUN_TO_GALACTIC_CENTER
+    y_prime = D_SUN_TO_GALACTIC_CENTER - y
     d = np.sqrt(x**2 + y_prime**2 + z**2)
     glon = np.arctan2(x, y_prime).to("deg")
     glat = np.arcsin(z / d).to("deg")
@@ -48,6 +67,9 @@ def galactic(x, y, z, obs_pos=None):
 def velocity_glon_glat(x, y, z, vx, vy, vz):
     """
     Compute projected angular velocity in galactic coordinates.
+
+    These are the time derivatives of the longitude and latitude from
+    `~gammapy.utils.coordinates.galactic`, for an observer at rest.
 
     Parameters
     ----------
@@ -61,11 +83,11 @@ def velocity_glon_glat(x, y, z, vx, vy, vz):
     v_glon, v_glat : `~astropy.units.Quantity`
         Projected velocity in Galactic sky coordinates.
     """
-    y_prime = y + D_SUN_TO_GALACTIC_CENTER
+    y_prime = D_SUN_TO_GALACTIC_CENTER - y
     d = np.sqrt(x**2 + y_prime**2 + z**2)
     r = np.sqrt(x**2 + y_prime**2)
 
-    v_glon = (-y_prime * vx + x * vy) / r**2
+    v_glon = (y_prime * vx + x * vy) / r**2
     v_glat = vz / (np.sqrt(1 - (z / d) ** 2) * d) - np.sqrt(
         vx**2 + vy**2 + vz**2
     ) * z / (np.sqrt(1 - (z / d) ** 2) * d**2)

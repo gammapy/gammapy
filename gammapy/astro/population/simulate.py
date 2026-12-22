@@ -414,28 +414,27 @@ def add_pwn_parameters(table):
 def add_observed_parameters(table, obs_pos=None):
     """Add observable parameters (such as sky position or distance).
 
-    Input table columns: x, y, z, extension, luminosity.
+    Input table columns: x, y, z, vx, vy, vz and optionally extension, luminosity.
 
-    Output table columns: distance, glon, glat, flux, angular_extension.
+    Output table columns: distance, GLON, GLAT, VGLON, VGLAT, RA, DEC and, for the
+    optional input columns, angular_extension, flux.
 
-    Position of observer in cartesian coordinates.
-    Center of galaxy as origin, x-axis goes through sun.
+    The input positions and velocities are in cartesian coordinates with the center
+    of the galaxy as origin and the Sun on the positive y-axis, see
+    `~gammapy.utils.coordinates.galactic`.
 
     Parameters
     ----------
     table : `~astropy.table.Table`
         Input table.
     obs_pos : tuple, optional
-        Observation position (X, Y, Z) in Galactocentric coordinates.
-        Default is None, which uses the Earth's position.
+        Not used. The observer is always at the position of the Sun.
 
     Returns
     -------
     table : `~astropy.table.Table`
         Modified input table with columns added.
     """
-    obs_pos = obs_pos or [astrometry.D_SUN_TO_GALACTIC_CENTER, 0, 0]
-
     # Get data
     x, y, z = table["x"].quantity, table["y"].quantity, table["z"].quantity
     vx, vy, vz = table["vx"].quantity, table["vy"].quantity, table["vz"].quantity

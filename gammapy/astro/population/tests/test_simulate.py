@@ -161,19 +161,19 @@ def test_add_observed_parameters():
     assert len(table.colnames) == 20
 
     assert table["distance"].unit == "pc"
-    assert_allclose(d["distance"], 13016.572756, atol=1e-5)
+    assert_allclose(d["distance"], 8040.854765, atol=1e-5)
     assert table["GLON"].unit == "deg"
-    assert_allclose(d["GLON"], -27.156565, atol=1e-5)
+    assert_allclose(d["GLON"], -47.634601, atol=1e-5)
     assert table["GLAT"].unit == "deg"
-    assert_allclose(d["GLAT"], 0.101948, atol=1e-5)
+    assert_allclose(d["GLAT"], 0.165034, atol=1e-5)
     assert table["VGLON"].unit == "deg / Myr"
-    assert_allclose(d["VGLON"], 0.368166, atol=1e-5)
+    assert_allclose(d["VGLON"], -1.357491, atol=1e-5)
     assert table["VGLAT"].unit == "deg / Myr"
-    assert_allclose(d["VGLAT"], -0.209514, atol=1e-5)
+    assert_allclose(d["VGLAT"], -0.340727, atol=1e-5)
     assert table["RA"].unit == "deg"
-    assert_allclose(d["RA"], 244.347149, atol=1e-5)
+    assert_allclose(d["RA"], 212.775458, atol=1e-5)
     assert table["DEC"].unit == "deg"
-    assert_allclose(d["DEC"], -50.410142, atol=1e-5)
+    assert_allclose(d["DEC"], -61.239112, atol=1e-5)
 
 
 def test_chain_all():
@@ -194,4 +194,4 @@ def test_chain_all():
     assert table["r_out_PWN"].unit == "pc"
     assert_allclose(d["r_out_PWN"], 1.378224, atol=1e-4)
     assert table["RA"].unit == "deg"
-    assert_allclose(d["RA"], 244.347149, atol=1e-5)
+    assert_allclose(d["RA"], 212.775458, atol=1e-5)

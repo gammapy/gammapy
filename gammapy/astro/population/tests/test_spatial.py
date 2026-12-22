@@ -1,15 +1,19 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 import pytest
+import numpy as np
 from numpy.testing import assert_allclose
+import astropy.units as u
 from gammapy.astro.population.spatial import (
     CaseBattacharya1998,
     Exponential,
     FaucherKaspi2006,
+    FaucherSpiral,
     Lorimer2006,
     Paczynski1990,
     YusifovKucuk2004,
     YusifovKucuk2004B,
 )
+from gammapy.utils.coordinates import galactic
 
 test_cases = [
     {
@@ -55,3 +59,20 @@ def test_spatial_model(case):
     model = case["class"]()
     y = model(case["x"])
     assert_allclose(y, case["y"], rtol=1e-5)
+
+
+@pytest.mark.parametrize(
+    "spiralarm, tangents",
+    [("Carina Sagittarius", [288, 48]), ("Crux Scutum", [310, 33])],
+)
+def test_faucher_spiral_tangents(spiralarm, tangents):
+    """Compare with the longitudes in Figure 3 of Faucher-Giguère and Kaspi (2006)."""
+    spiral = FaucherSpiral()
+    index = list(spiral.spiralarms).index(spiralarm)
+    radius = np.linspace(3, 8.5, 1000) * u.kpc
+    x, y = spiral.xy_position(radius=radius, spiralarm_index=index)
+
+    _, glon, _ = galactic(x, y, 0 * u.kpc)
+
+    glon = glon.to_value("deg")
+    assert_allclose([glon.min() + 360, glon.max()], tangents, atol=0.5)
