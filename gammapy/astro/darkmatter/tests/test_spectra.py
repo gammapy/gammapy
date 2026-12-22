@@ -307,9 +307,63 @@ def test_dm_spectral_model_custom_io(tmp_path):
     loaded_model = new_models[0].spectral_model
 
     assert loaded_model.primary_flux.source == str(custom_file)
-    # mapping_dict is not serialized by ContinuumPrimaryFlux.to_dict
-    assert loaded_model.primary_flux.mapping_dict is None
+    assert loaded_model.primary_flux.mapping_dict == mapping
     assert loaded_model.factor.unit == model.factor.unit
+
+
+def test_custom_table_mapping_dict_io(tmp_path):
+    """A model using a table with its own column names can be read back."""
+    custom_file = tmp_path / "custom_names.ecsv"
+    table = Table(
+        {
+            "mass": [500.0, 500.0, 1000.0, 1000.0] * u.GeV,
+            "logx": [-2.0, -1.0, -2.0, -1.0],
+            "bbar": [1.0, 2.0, 3.0, 4.0],
+        }
+    )
+    table.write(custom_file)
+    model = DarkMatterSpectralModel(
+        mDM=500 * u.GeV,
+        channel="b",
+        factor=1e19 * u.Unit("GeV2 cm-5"),
+        source=str(custom_file),
+        mapping_dict={"mass": "mDM", "logx": "Log[10,x]", "bbar": "b"},
+    )
+    filename = tmp_path / "model.yaml"
+    Models([SkyModel(spectral_model=model, name="dm")]).write(filename)
+    new_model = Models.read(filename)["dm"].spectral_model
+    assert_quantity_allclose(new_model(20 * u.GeV), model(20 * u.GeV))
+
+    # files written by v2.2 have the mapping only at the level of the model
+    data = model.to_dict()
+    del data["spectral"]["primary_flux"]["mapping_dict"]
+    new_model = DarkMatterSpectralModel.from_dict(data)
+    assert_quantity_allclose(new_model(20 * u.GeV), model(20 * u.GeV))
+
+
+def test_custom_table_row_order():
+    table = Table(
+        {
+            "mass": [500.0, 1000.0, 500.0, 1000.0] * u.GeV,
+            "logx": [-2.0, -2.0, -1.0, -1.0],
+            "bbar": [1.0, 3.0, 2.0, 4.0],
+            "ww": [10.0, 30.0, 20.0, 40.0],
+        }
+    )
+    colnames = table.colnames
+    mapping = {"mass": "mDM", "logx": "Log[10,x]", "bbar": "b", "ww": "W"}
+    energy = 500 * u.GeV * 10**-1.5
+    flux = ContinuumPrimaryFlux(
+        mDM=500 * u.GeV, channel="b", source=table, mapping_dict=mapping
+    )
+    assert_quantity_allclose(flux(energy) * energy * np.log(10), 1.5)
+
+    flux.channel = "W"
+    assert_quantity_allclose(flux(energy) * energy * np.log(10), 15)
+
+    # the table of the user is not changed
+    assert table.colnames == colnames
+    assert_allclose(table["bbar"], [1, 3, 2, 4])
 
 
 def test_dm_annihilation_custom_errors(tmp_path):
