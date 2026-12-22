@@ -147,6 +147,7 @@ def test_add_pwn_parameters():
     assert len(table) == 10
     assert len(table.colnames) == 27
 
+    assert table["r_out_PWN"].shape == (10,)
     assert table["r_out_PWN"].unit == "pc"
     assert_allclose(d["r_out_PWN"], 1.378224, atol=1e-4)
 

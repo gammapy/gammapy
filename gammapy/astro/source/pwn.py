@@ -81,8 +81,11 @@ class PWN:
             r_shock = self.snr.radius_reverse_shock(t).to_value("cm")
             return r_pwn - r_shock
 
-        # 4e3 years is a typical value that works for fsolve
-        return Quantity(scipy.optimize.fsolve(time_coll, 4e3), "yr")
+        # The reverse shock reaches the center of the SNR at about 2.7 * t_c, so the
+        # collision is always before the start value. A start value long before the
+        # collision can lead the solver to negative times.
+        t_start = (3 * self.snr.t_c).to_value("yr")
+        return Quantity(scipy.optimize.fsolve(time_coll, t_start)[0], "yr")
 
     def radius(self, t):
         r"""Radius of the PWN at age t.
