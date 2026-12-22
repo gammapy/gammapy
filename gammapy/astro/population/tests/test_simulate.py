@@ -125,7 +125,7 @@ def test_add_pulsar_parameters():
     assert table["P1_birth"].unit == ""
     assert_allclose(table["P1_birth"], [6.558773e-13, 4.199198e-16], atol=1e-5)
     assert table["CharAge"].unit == "yr"
-    assert_allclose(table["CharAge"], [2.207394e-21, 1.638930e-24], atol=1e-5)
+    assert_allclose(table["CharAge"], table["Tau0"] + table["age"])
     assert table["Tau0"].unit == "yr"
     assert_allclose(table["Tau0"], [5.131385e03, 9.294538e06], atol=1e-5)
     assert table["L_PSR"].unit == "erg / s"

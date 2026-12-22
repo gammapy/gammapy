@@ -84,6 +84,11 @@ class Pulsar:
         Moment of inertia.
     R : float
         Radius.
+    age : `~astropy.units.Quantity`, optional
+        Age of the pulsar.
+    L_0 : `~astropy.units.Quantity`, optional
+        Spin-down luminosity at birth (erg s^-1). By default, it is computed
+        from ``P_0``, ``B`` and ``I``.
     """
 
     def __init__(
@@ -111,6 +116,8 @@ class Pulsar:
             self.age = Quantity(age, "yr")
         if L_0 is None:
             self.L_0 = 4 * np.pi**2 * self.I * self.P_dot_0 / self.P_0**3
+        else:
+            self.L_0 = Quantity(L_0, "erg s-1")
 
     def luminosity_spindown(self, t):
         r"""Spin down luminosity.
@@ -182,7 +189,7 @@ class Pulsar:
             Time after birth of the pulsar.
         """
         t = Quantity(t, "yr")
-        return self.period(t) / 2 * self.period_dot(t)
+        return self.period(t) / (2 * self.period_dot(t))
 
     def magnetic_field(self, t):
         r"""Magnetic field at polar cap (assumed constant).

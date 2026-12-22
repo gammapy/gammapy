@@ -76,8 +76,30 @@ def test_Pulsar_energy_integrated():
     assert_allclose(energies, pulsar.energy_integrated(time).value, rtol=0.2)
 
 
+def test_Pulsar_tau():
+    """Characteristic age P / (2 P_dot) equals tau_0 + t for n = 3"""
+    tau = pulsar.tau(time)
+    assert_quantity_allclose(tau, pulsar.tau_0 + time)
+
+    simple_pulsar = SimplePulsar(P=pulsar.period(time), P_dot=pulsar.period_dot(time))
+    assert_quantity_allclose(tau, simple_pulsar.tau)
+
+
 def test_Pulsar_magnetic_field():
     b = pulsar.magnetic_field(time)
     assert b.unit == "G"
     assert pulsar.B.unit == "G"
     assert_allclose(b.value, pulsar.B.value)
+
+
+def test_Pulsar_L_0():
+    """Test that a given spin-down luminosity at birth is used"""
+    L_0 = Quantity(1e38, "erg s-1")
+    pulsar = Pulsar(P_0="0.1 s", B="1e12 G", L_0=L_0)
+
+    # For n = 3 the luminosity drops by a factor 4 and half of the energy is
+    # released when the age is tau_0
+    tau_0 = pulsar.tau_0
+    assert_quantity_allclose(pulsar.luminosity_spindown("0 yr"), L_0)
+    assert_quantity_allclose(pulsar.luminosity_spindown(tau_0), L_0 / 4)
+    assert_quantity_allclose(pulsar.energy_integrated(tau_0), L_0 * tau_0 / 2)
