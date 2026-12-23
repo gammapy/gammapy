@@ -320,7 +320,7 @@ class IsothermalProfile(DMProfile):
     ----------
     .. [1] `Begeman et al. (1991), "Extended rotation curves of spiral galaxies : dark \
         haloes and modified dynamics"
-      <https://ui.adsabs.harvard.edu/abs/1965TrAlm...5...87E>`_
+      <https://ui.adsabs.harvard.edu/abs/1991MNRAS.249..523B>`_
     .. [2] `Cirelli et al. (2016), "PPPC 4 DM ID: A Poor Particle Physicist
         Cookbook for Dark Matter Indirect Detection"
         <http://www.marcocirelli.net/PPPC4DMID.html>`_
@@ -356,7 +356,7 @@ class BurkertProfile(DMProfile):
     References
     ----------
     .. [1] `Burkert (1995), "The Structure of Dark Matter Halos in Dwarf Galaxies"
-      <https://ui.adsabs.harvard.edu/abs/1965TrAlm...5...87E>`_
+      <https://ui.adsabs.harvard.edu/abs/1995ApJ...447L..25B>`_
     .. [2] `Cirelli et al. (2016), "PPPC 4 DM ID: A Poor Particle Physicist
         Cookbook for Dark Matter Indirect Detection"
         <http://www.marcocirelli.net/PPPC4DMID.html>`_
@@ -394,7 +394,7 @@ class MooreProfile(DMProfile):
     References
     ----------
     .. [1] `Diemand et al. (2004), "Convergence and scatter of cluster density profiles"
-      <https://ui.adsabs.harvard.edu/abs/1965TrAlm...5...87E>`_
+      <https://ui.adsabs.harvard.edu/abs/2004MNRAS.353..624D>`_
     .. [2] `Cirelli et al. (2016), "PPPC 4 DM ID: A Poor Particle Physicist
         Cookbook for Dark Matter Indirect Detection"
         <http://www.marcocirelli.net/PPPC4DMID.html>`_

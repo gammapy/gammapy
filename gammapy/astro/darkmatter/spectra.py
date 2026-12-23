@@ -199,8 +199,8 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
         "dNdLog10x[ZL]": "ZL",
         "dNdLog10x[ZT]": "ZT",
         "dNdLog10x[H]": "h",
-        "dNdLog10x[aZ]": None,  # does not exist in PPPC4
-        "dNdLog10x[HZ]": None,  # does not exist in PPPC4
+        "dNdLog10x[aZ]": "aZ",  # does not exist in PPPC4
+        "dNdLog10x[HZ]": "HZ",  # does not exist in PPPC4
     }
 
     tag = ["ContinuumPrimaryFlux", "dm-pf"]
@@ -212,7 +212,7 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
             self.mapping_dict = mapping_dict
 
             if isinstance(self.source, Table):
-                self.table = self.source
+                self.table = self.source.copy()
             else:
                 table_filename = self.source
                 self.table_path = make_path(table_filename)
@@ -262,22 +262,25 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
             )
 
         self.channel = channel
+        # the rows of a custom table can be in any order
+        self.table.sort(self.mandatory_keys)
         masses = np.unique(self.table["mDM"])
         log10x = np.unique(self.table["Log[10,x]"])
 
         mass_axis = MapAxis.from_nodes(masses, name="mass", interp="log", unit="GeV")
         log10x_axis = MapAxis.from_nodes(log10x, name="energy_true")
 
-        channel_name = self.channel_registry[self.channel]
         geom = RegionGeom(region=None, axes=[log10x_axis, mass_axis])
-        region_map = Map.from_geom(
-            geom=geom, data=self.table[channel_name].reshape(geom.data_shape)
-        )
+        region_map = Map.from_geom(geom=geom, data=self._table_values(geom.data_shape))
 
         interp_kwargs = {"extrapolate": True, "fill_value": 0, "values_scale": "lin"}
         super().__init__(region_map, interp_kwargs=interp_kwargs)
         self.mDM = mDM
         self.mass.frozen = True
+
+    def _table_values(self, shape):
+        """Table column of the current channel, with the shape of the map data."""
+        return np.array(self.table[self.channel_registry[self.channel]]).reshape(shape)
 
     def _resolve_table_path(self):
         """Resolve and validate the path to the spectra data file."""
@@ -463,6 +466,11 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
 
             self._channel = channel
 
+            # after the initialisation the template has to follow the channel
+            region_map = getattr(self, "_map", None)
+            if region_map is not None:
+                region_map.data = self._table_values(region_map.data.shape)
+
     @property
     def mapping_dict(self):
         """Mapping dictionary for the spectra file."""
@@ -495,15 +503,18 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
         -------
         data : dict
             Dictionary representation containing the model type, ``mDM``,
-            ``channel``, and ``source``, suitable for round-tripping via
-            `from_dict`.
+            ``channel``, ``source`` and, for a custom source, ``mapping_dict``,
+            suitable for round-tripping via `from_dict`.
         """
-        return {
+        data = {
             "type": "ContinuumPrimaryFlux",
             "mDM": self.mDM.to_string(),
             "channel": self.channel,
             "source": self.source,
         }
+        if self._source_type == "custom_file" and self.mapping_dict is not None:
+            data["mapping_dict"] = dict(self.mapping_dict)
+        return data
 
     @classmethod
     def from_dict(cls, data):
@@ -514,7 +525,7 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
         data : dict
             Dictionary as produced by `to_dict`, containing ``mDM`` and
             ``channel``, and optionally ``source`` (defaults to
-            ``"pppc4"`` if absent).
+            ``"pppc4"`` if absent) and ``mapping_dict``.
 
         Returns
         -------
@@ -525,6 +536,7 @@ class ContinuumPrimaryFlux(TemplateNDSpectralModel):
             mDM=u.Quantity(data["mDM"]),
             channel=data["channel"],
             source=data.get("source", "pppc4"),
+            mapping_dict=data.get("mapping_dict"),
         )
 
 
@@ -701,6 +713,9 @@ class DarkMatterSpectralModel(SpectralModel):
         self.source = source
         self.mapping_dict = mapping_dict
         if primary_flux is not None:
+            if hasattr(primary_flux, "channel") or hasattr(primary_flux, "mDM"):
+                # set channel and mass on a copy, not on the object of the user
+                primary_flux = copy.deepcopy(primary_flux)
             if hasattr(primary_flux, "channel"):
                 primary_flux.channel = channel
             if hasattr(primary_flux, "mDM"):
@@ -885,11 +900,15 @@ class DarkMatterSpectralModel(SpectralModel):
 
         pf_data = data.pop("primary_flux", None)
         if pf_data is None:
-            # Old format: primary flux rebuilt from the flat fields
+            # Old format: primary flux rebuilt from the flat fields. PPPC4 was the
+            # only table up to v2.0, without a ``source`` field, and the default in v2.1.
+            mass = u.Quantity(data["mDM"])
+            if not data.get("annihilation", default_annihilation):
+                mass = mass / 2
             primary_flux = ContinuumPrimaryFlux(
-                data["mDM"],
+                mass,
                 channel=data["channel"],
-                source=data.get("source"),
+                source=data.get("source") or "pppc4",
                 mapping_dict=data.get("mapping_dict"),
             )
         else:
@@ -899,6 +918,9 @@ class DarkMatterSpectralModel(SpectralModel):
                     f"Unknown primary_flux type: '{pf_data['type']}'. "
                     f"Available: {list(PRIMARY_FLUX_REGISTRY.keys())}"
                 )
+            # files written by v2.2 have the mapping only at the level of the model
+            if data.get("mapping_dict") is not None:
+                pf_data.setdefault("mapping_dict", data["mapping_dict"])
             primary_flux = pf_cls.from_dict(pf_data)
 
         data.pop("source", None)

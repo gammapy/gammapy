@@ -113,11 +113,62 @@ def test_primary_flux_cosmixs():
 
 
 @requires_data()
+@pytest.mark.parametrize("source", ["cosmixs", "pppc4"])
+def test_primary_flux_all_channels(source):
+    """Every channel of a table can be evaluated, the others name an alternative."""
+    unavailable = ContinuumPrimaryFlux._unavailable_channels[source]
+    for channel in ContinuumPrimaryFlux.channel_registry:
+        if channel in unavailable:
+            with pytest.raises(ValueError, match="is not available"):
+                ContinuumPrimaryFlux(channel=channel, mDM=1 * u.TeV, source=source)
+        else:
+            flux = ContinuumPrimaryFlux(channel=channel, mDM=1 * u.TeV, source=source)
+            assert flux(10 * u.GeV) > 0 / u.GeV
+
+
+@requires_data()
+def test_primary_flux_cosmixs_hz():
+    """A Higgs and a Z boson give the mean of the channels "h" and "Z"."""
+    energy = [1, 10, 100] * u.GeV
+    hz, h, z = [
+        ContinuumPrimaryFlux(channel=channel, mDM=1 * u.TeV, source="cosmixs")(energy)
+        for channel in ["HZ", "h", "Z"]
+    ]
+    assert_quantity_allclose(hz, (h + z) / 2, rtol=0.01)
+
+
+@requires_data()
 def test_resolve_table_path_unknown_source(monkeypatch):
     flux = ContinuumPrimaryFlux(mDM=1 * u.TeV, channel="b", source="pppc4")
     flux._source = "unknown_predefined"
     with pytest.raises(FileNotFoundError, match="File not found"):
         flux._resolve_table_path()
+
+
+@requires_data()
+def test_primary_flux_set_channel():
+    energy = 300 * u.GeV
+    flux = ContinuumPrimaryFlux(channel="b", mDM=1 * u.TeV)
+    expected = ContinuumPrimaryFlux(channel="tau", mDM=1 * u.TeV)(energy)
+
+    flux.channel = "tau"
+    assert_quantity_allclose(flux(energy), expected)
+
+
+@requires_data()
+def test_dm_spectral_model_primary_flux_consistent():
+    energy = 300 * u.GeV
+    flux = ContinuumPrimaryFlux(channel="b", mDM=1 * u.TeV)
+    model = DarkMatterSpectralModel(channel="b", mDM=1 * u.TeV, primary_flux=flux)
+    value = model(energy)
+
+    # the model selects the channel and mass of its own copy of the primary flux
+    other = DarkMatterSpectralModel(channel="tau", mDM=2 * u.TeV, primary_flux=flux)
+    expected = DarkMatterSpectralModel(channel="tau", mDM=2 * u.TeV)
+    assert_quantity_allclose(other(energy), expected(energy))
+    assert flux.channel == "b"
+    assert_quantity_allclose(flux.mDM, 1 * u.TeV)
+    assert_quantity_allclose(model(energy), value)
 
 
 @requires_data()
@@ -164,6 +215,40 @@ def test_from_dict_old_field_names(annihilation, unit):
     assert_quantity_allclose(new_model.factor.quantity, model.factor.quantity)
     assert_quantity_allclose(new_model.mDM, model.mDM)
     assert new_model.channel == model.channel
+
+
+@requires_data()
+@pytest.mark.parametrize(
+    "model_type, unit",
+    [
+        ("DarkMatterAnnihilationSpectralModel", "GeV2 cm-5"),
+        ("DarkMatterDecaySpectralModel", "GeV cm-2"),
+    ],
+)
+def test_from_dict_v2p0_uses_pppc4(model_type, unit):
+    """Models written up to v2.0 have no ``source``, their table was PPPC4."""
+    data = {
+        "spectral": {
+            "type": model_type,
+            "parameters": [{"name": "scale", "value": 1.0}],
+            "channel": "b",
+            "mass": "150 TeV" if "Decay" in model_type else "1 TeV",
+            "jfactor": f"1e19 {unit}",
+            "z": 0,
+        }
+    }
+    with pytest.warns(GammapyDeprecationWarning):
+        model = DarkMatterSpectralModel.from_dict(data)
+
+    expected = DarkMatterSpectralModel(
+        mDM=model.mDM,
+        channel="b",
+        factor=1e19 * u.Unit(unit),
+        source="pppc4",
+        annihilation="Decay" not in model_type,
+    )
+    assert model.primary_flux.source == "pppc4"
+    assert_quantity_allclose(model(0.3 * u.TeV), expected(0.3 * u.TeV))
 
 
 def test_custom_source_file_empty(tmp_path):
@@ -222,9 +307,63 @@ def test_dm_spectral_model_custom_io(tmp_path):
     loaded_model = new_models[0].spectral_model
 
     assert loaded_model.primary_flux.source == str(custom_file)
-    # mapping_dict is not serialized by ContinuumPrimaryFlux.to_dict
-    assert loaded_model.primary_flux.mapping_dict is None
+    assert loaded_model.primary_flux.mapping_dict == mapping
     assert loaded_model.factor.unit == model.factor.unit
+
+
+def test_custom_table_mapping_dict_io(tmp_path):
+    """A model using a table with its own column names can be read back."""
+    custom_file = tmp_path / "custom_names.ecsv"
+    table = Table(
+        {
+            "mass": [500.0, 500.0, 1000.0, 1000.0] * u.GeV,
+            "logx": [-2.0, -1.0, -2.0, -1.0],
+            "bbar": [1.0, 2.0, 3.0, 4.0],
+        }
+    )
+    table.write(custom_file)
+    model = DarkMatterSpectralModel(
+        mDM=500 * u.GeV,
+        channel="b",
+        factor=1e19 * u.Unit("GeV2 cm-5"),
+        source=str(custom_file),
+        mapping_dict={"mass": "mDM", "logx": "Log[10,x]", "bbar": "b"},
+    )
+    filename = tmp_path / "model.yaml"
+    Models([SkyModel(spectral_model=model, name="dm")]).write(filename)
+    new_model = Models.read(filename)["dm"].spectral_model
+    assert_quantity_allclose(new_model(20 * u.GeV), model(20 * u.GeV))
+
+    # files written by v2.2 have the mapping only at the level of the model
+    data = model.to_dict()
+    del data["spectral"]["primary_flux"]["mapping_dict"]
+    new_model = DarkMatterSpectralModel.from_dict(data)
+    assert_quantity_allclose(new_model(20 * u.GeV), model(20 * u.GeV))
+
+
+def test_custom_table_row_order():
+    table = Table(
+        {
+            "mass": [500.0, 1000.0, 500.0, 1000.0] * u.GeV,
+            "logx": [-2.0, -2.0, -1.0, -1.0],
+            "bbar": [1.0, 3.0, 2.0, 4.0],
+            "ww": [10.0, 30.0, 20.0, 40.0],
+        }
+    )
+    colnames = table.colnames
+    mapping = {"mass": "mDM", "logx": "Log[10,x]", "bbar": "b", "ww": "W"}
+    energy = 500 * u.GeV * 10**-1.5
+    flux = ContinuumPrimaryFlux(
+        mDM=500 * u.GeV, channel="b", source=table, mapping_dict=mapping
+    )
+    assert_quantity_allclose(flux(energy) * energy * np.log(10), 1.5)
+
+    flux.channel = "W"
+    assert_quantity_allclose(flux(energy) * energy * np.log(10), 15)
+
+    # the table of the user is not changed
+    assert table.colnames == colnames
+    assert_allclose(table["bbar"], [1, 3, 2, 4])
 
 
 def test_dm_annihilation_custom_errors(tmp_path):
