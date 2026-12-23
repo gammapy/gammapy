@@ -106,11 +106,11 @@ def test_inference_data_from_sampler_with_options(ultranest_result, datasets):
     assert inference_data.prior_predictive.sizes["draw"] == 5
 
     n_pixel = datasets[0].mask.data.sum()
-    # xxx_dim_0 is auto-generated should be pixel in principle but requires more changes
-    assert inference_data.observed_data.sizes["counts_dim_0"] == n_pixel
-    assert inference_data.log_likelihood.sizes["log_likelihood_dim_0"] == n_pixel
-    assert inference_data.posterior_predictive.sizes["counts_dim_0"] == n_pixel
-    assert inference_data.prior_predictive.sizes["counts_dim_0"] == n_pixel
+    # The last dimension is "pixel" since ArviZ 1.4, before it was "xxx_dim_0"
+    assert inference_data.observed_data["counts"].shape[-1] == n_pixel
+    assert inference_data.log_likelihood["log_likelihood"].shape[-1] == n_pixel
+    assert inference_data.posterior_predictive["counts"].shape[-1] == n_pixel
+    assert inference_data.prior_predictive["counts"].shape[-1] == n_pixel
 
 
 @requires_dependency("ultranest")
