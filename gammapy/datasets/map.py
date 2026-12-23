@@ -2460,6 +2460,16 @@ class MapDataset(Dataset):
             Size of the figure. Default is (13, 7).
         """
 
+        def set_square_limits(ax):
+            # A box aspect on a sky map (fixed data aspect) makes matplotlib
+            # expand the limits with a warning: set the square limits directly.
+            x_min, x_max = ax.get_xlim()
+            y_min, y_max = ax.get_ylim()
+            half_width = max(x_max - x_min, y_max - y_min) / 2
+            x_center, y_center = (x_min + x_max) / 2, (y_min + y_max) / 2
+            ax.set_xlim(x_center - half_width, x_center + half_width)
+            ax.set_ylim(y_center - half_width, y_center + half_width)
+
         def plot_counts(ax, counts_data, cmap, vmin, vmax, title="Counts map"):
             counts_data.plot(
                 ax=ax,
@@ -2469,7 +2479,7 @@ class MapDataset(Dataset):
                 norm=LogNorm(vmin=vmin, vmax=vmax),
             )
             ax.set_title(title)
-            ax.set_box_aspect(1)
+            set_square_limits(ax)
 
         def plot_edisp(ax, edisp_kernel):
             edisp_kernel.plot_matrix(ax=ax, add_cbar=False)
@@ -2507,7 +2517,7 @@ class MapDataset(Dataset):
                 title = f"Exposure map at {energy_center:.2f}"
 
             ax.set_title(title)
-            ax.set_box_aspect(1)
+            set_square_limits(ax)
 
         def plot_exposure_profile(ax, exposure_map):
             exposure_map.plot(ax=ax, ls="solid", marker=None, xerr=None)
@@ -2591,7 +2601,10 @@ class MapDataset(Dataset):
         ax_edisp = axs[1, 2]
         plot_edisp(ax_edisp, central_spectrum_dataset.edisp.get_edisp_kernel())
 
-        plt.tight_layout(w_pad=0)
+        # A single pass is computed on the initial geometry, which changes with
+        # the fixed-aspect sky maps and their colour bars: a second pass converges.
+        fig.tight_layout()
+        fig.tight_layout()
 
 
 class MapDatasetOnOff(MapDataset):
