@@ -1,0 +1,1 @@
+Fix a bug in spectral reconstruction near the safe reconstructed-energy threshold in `~gammapy.datasets.MapDataset`. When stacking observations with different thresholds, round-off could let masked bins contribute to the energy dispersion and bias fitted spectral parameters.

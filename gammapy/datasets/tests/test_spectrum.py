@@ -1295,14 +1295,16 @@ class TestFit:
 def test_stat_sum():
     axis = MapAxis.from_energy_bounds(0.1, 10, 5, unit="TeV")
     geom = RegionGeom.create(None, axes=[axis])
-    dataset = SpectrumDatasetOnOff.create(geom)
+    dataset = SpectrumDatasetOnOff.create(geom, name="spec")
     dataset.counts_off = None
 
     stat = dataset.stat_sum_likelihood()
     assert stat == 0
 
     dataset.mask_safe.data[0] = True
-    with pytest.raises(AttributeError):
+    with pytest.raises(
+        ValueError, match="dataset spec does not contain OFF counts and is not masked."
+    ):
         dataset.stat_sum_likelihood()
 
 

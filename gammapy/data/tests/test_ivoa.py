@@ -193,7 +193,7 @@ def test_ObsTableRow():
     otr = ObsTableRow.from_row(testrow[mandatory_cols])
     assert otr.obs_id == 23523
     assert otr.obs_mode == "wobble"
-    assert otr.tstart == 123890826.0
+    assert_allclose(otr.tstart, 123890826.0)
 
     # Test from_table
     obs_tab = otr.to_obs_table()

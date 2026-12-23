@@ -65,7 +65,9 @@ class DMProfile(abc.ABC):
             / np.sqrt(radius**2 - (distance * np.sin(separation)) ** 2)
         )
 
-    def integral(self, rmin, rmax, separation, ndecade, squared=True, distance=None):
+    def integral(
+        self, rmin, rmax, separation, ndecade=10000, squared=True, distance=None
+    ):
         r"""Integrate dark matter profile numerically.
 
         .. math::
@@ -94,7 +96,13 @@ class DMProfile(abc.ABC):
             raise TypeError("integral() missing required argument: 'distance'")
 
         integral = self.integrate_spectrum_separation(
-            self._eval_substitution, rmin, rmax, separation, ndecade, squared, distance
+            self._eval_substitution,
+            rmin,
+            rmax,
+            separation,
+            ndecade,
+            squared,
+            distance,
         )
         integral_unit = u.Unit("GeV2 cm-5") if squared else u.Unit("GeV cm-2")
         return integral.to(integral_unit)
@@ -273,10 +281,10 @@ class EinastoProfile(DMProfile):
         <http://www.marcocirelli.net/PPPC4DMID.html>`_
     """
 
+    """Default scale radius as given in reference 2"""
     DEFAULT_SCALE_RADIUS = 28.44 * u.kpc
-    """Default scale radius as given in reference 2"""
+    """Default alpha as given in reference 2"""
     DEFAULT_ALPHA = 0.17
-    """Default scale radius as given in reference 2"""
 
     def __init__(self, r_s=None, alpha=None, rho_s=1 * u.Unit("GeV / cm3")):
         alpha = self.DEFAULT_ALPHA if alpha is None else alpha

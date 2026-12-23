@@ -6,6 +6,8 @@ from scipy.stats import gaussian_kde, norm
 from astropy.visualization import quantity_support
 from gammapy.maps.axes import UNIT_STRING_FORMAT
 
+__all__ = ["plot_samples_violin_vs_energy"]
+
 
 def plot_samples_violin_vs_energy(
     energy_edges,

@@ -1,0 +1,1 @@
+Convert the 68% containment radius of Gaussian sources in the 4FGL, 3FGL and 3FHL catalogues to the sigma of `~gammapy.modeling.models.GaussianSpatialModel`.
