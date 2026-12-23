@@ -1131,3 +1131,27 @@ def test_quantity():
     m = Map.from_geom(geom)
     with pytest.raises(TypeError):
         m.data = 0 * u.deg
+
+
+def test_reduce_over_axes_weights():
+    axis1 = MapAxis.from_edges([1, 2, 3], name="axis1")
+    axis2 = MapAxis.from_edges([1, 2, 3], name="axis2")
+
+    geom = WcsGeom.create(
+        npix=(2, 2),
+        binsz=1,
+        axes=[axis1, axis2],
+    )
+
+    m = Map.from_geom(geom, data=np.ones(geom.data_shape))
+
+    weights = Map.from_geom(
+        geom,
+        data=np.arange(1, m.data.size + 1).reshape(m.data.shape),
+    )
+
+    result = m.reduce_over_axes(weights=weights)
+
+    expected = np.sum(m.data * weights.data, axis=(0, 1))
+
+    assert_allclose(result.data, expected)
