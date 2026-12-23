@@ -163,13 +163,13 @@ class YusifovKucuk2004(Fittable1DModel):
 
 
 class YusifovKucuk2004B(Fittable1DModel):
-    r"""Radial distribution of the surface density of OB stars in the galaxy.
+    r"""Radial distribution of the birth surface density of neutron stars in the galaxy.
 
     .. math::
         f(r) = A \left( \frac{r}{r_{\odot}} \right) ^ a
         \exp \left[ -b \left( \frac{r}{r_{\odot}} \right) \right]
 
-    Derived empirically from OB-stars distribution.
+    Expected from the observed distribution of OB stars, the progenitors of neutron stars.
 
     Formula (17) in [1]_.
 
@@ -213,19 +213,24 @@ class FaucherKaspi2006(Fittable1DModel):
     Radial distribution of the birth surface density of pulsars in the galaxy.
 
     .. math::
-        f(r) = A \frac{1}{\sqrt{2 \pi} \sigma} \exp
+        f(r) = \frac{A}{2 \pi r} \frac{1}{\sqrt{2 \pi} \sigma} \exp
         \left(- \frac{(r - r_0)^2}{2 \sigma ^ 2}\right)
 
-    Appendix B in [1]_.
+    Formula (B3) in [1]_ is a Gaussian for the probability density of the birth
+    radius. The surface density is this Gaussian divided by :math:`2 \pi r` and
+    diverges at ``r = 0``.
+
+    The authors derived it for `~gammapy.astro.population.YusifovKucuk2004` as the
+    evolved distribution, but their optimal model uses the latter for the birth radii.
 
     Parameters
     ----------
     amplitude : float
-        See model formula.
+        Value of the integral over the Galactic plane.
     r_0 : float
-        See model formula.
+        Peak of the distribution of the birth radius (kpc).
     sigma : float
-        See model formula.
+        Width of the distribution of the birth radius (kpc).
 
     See Also
     --------
@@ -249,9 +254,9 @@ class FaucherKaspi2006(Fittable1DModel):
     @staticmethod
     def evaluate(r, amplitude, r_0, sigma):
         """Evaluate model."""
-        term1 = 1.0 / np.sqrt(2 * np.pi * sigma)
+        term1 = 1.0 / (np.sqrt(2 * np.pi) * sigma)
         term2 = np.exp(-((r - r_0) ** 2) / (2 * sigma**2))
-        return amplitude * term1 * term2
+        return amplitude * term1 * term2 / (2 * np.pi * r)
 
 
 class Lorimer2006(Fittable1DModel):
@@ -488,8 +493,7 @@ class FaucherSpiral(LogSpiral):
     def __call__(self, radius, blur=True, random_state="random-seed"):
         """Draw random position from spiral arm distribution.
 
-        Returns the corresponding angle theta[rad] to a given radius[kpc] and number of spiral arm.
-        Possible numbers are:
+        A spiral arm is chosen at random for each given radius. The spiral arms are:
 
         * Norma = 0,
         * Carina Sagittarius = 1,
@@ -498,6 +502,10 @@ class FaucherSpiral(LogSpiral):
 
         Parameters
         ----------
+        radius : `~astropy.units.Quantity`
+            Radius (kpc).
+        blur : bool, optional
+            Spread the positions around the spiral arm. Default is True.
         random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}
             Defines random number generator initialisation.
             Passed to `~gammapy.utils.random.get_random_state`.
@@ -505,7 +513,10 @@ class FaucherSpiral(LogSpiral):
 
         Returns
         -------
-        Returns dx and dy, if blurring= true.
+        radius, theta : `~astropy.units.Quantity`
+            Position in polar coordinates, blurred if ``blur`` is True.
+        spiralarm : `~numpy.ndarray`
+            Name of the spiral arm.
         """
         random_state = get_random_state(random_state)
 

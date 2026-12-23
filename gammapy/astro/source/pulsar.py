@@ -62,7 +62,7 @@ class SimplePulsar:
 
     @property
     def magnetic_field(self):
-        r"""Magnetic field strength at the polar cap as a `~astropy.units.Quantity`.
+        r"""Equatorial surface magnetic field strength as a `~astropy.units.Quantity`.
 
         .. math:: B = 3.2 \cdot 10^{19} (P\dot{P})^{1/2} \text{ Gauss}
         """
@@ -77,13 +77,19 @@ class Pulsar:
     P_0 : float
         Period at birth.
     B : `~astropy.units.Quantity`
-        Magnetic field strength at the poles (Gauss).
+        Equatorial surface magnetic field strength at birth (Gauss).
     n : float
         Spin-down braking index.
     I : float
         Moment of inertia.
     R : float
         Radius.
+    age : `~astropy.units.Quantity`, optional
+        Age of the pulsar.
+    L_0 : `~astropy.units.Quantity`, optional
+        Spin-down luminosity at birth (erg s^-1). By default, it is computed
+        from ``P_0``, ``B`` and ``I``. A given value does not change the period
+        or ``tau_0``.
     """
 
     def __init__(
@@ -104,13 +110,15 @@ class Pulsar:
         self.P_0 = P_0
         self.B = B
         self.P_dot_0 = (B / B_CONST) ** 2 / P_0
-        self.tau_0 = P_0 / (2 * self.P_dot_0)
+        self.tau_0 = P_0 / ((n - 1) * self.P_dot_0)
         self.n = float(n)
         self.beta = -(n + 1.0) / (n - 1.0)
         if age is not None:
             self.age = Quantity(age, "yr")
         if L_0 is None:
             self.L_0 = 4 * np.pi**2 * self.I * self.P_dot_0 / self.P_0**3
+        else:
+            self.L_0 = Quantity(L_0, "erg s-1")
 
     def luminosity_spindown(self, t):
         r"""Spin down luminosity.
@@ -131,7 +139,9 @@ class Pulsar:
 
         Time-integrated spin-down luminosity since birth.
 
-        .. math:: E(t) = \dot{L}_0 \tau_0 \frac{t}{t + \tau_0}
+        .. math::
+            E(t) = \dot{L}_0 \tau_0 \frac{n - 1}{2}
+            \left[1 - \left(1 + \frac{t}{\tau_0}\right)^{-\frac{2}{n - 1}}\right]
 
         Parameters
         ----------
@@ -139,7 +149,9 @@ class Pulsar:
             Time after birth of the pulsar.
         """
         t = Quantity(t, "yr")
-        return self.L_0 * self.tau_0 * (t / (t + self.tau_0))
+        energy_max = self.L_0 * self.tau_0 * (self.n - 1) / 2
+        # log1p and expm1 keep the precision for t much smaller than tau_0
+        return -energy_max * np.expm1(-2 / (self.n - 1) * np.log1p(t / self.tau_0))
 
     def period(self, t):
         r"""Rotation period.
@@ -158,10 +170,12 @@ class Pulsar:
     def period_dot(self, t):
         r"""Period derivative at age t.
 
-        P_dot for a given period and magnetic field B, assuming a dipole
-        spin-down.
+        .. math::
+            \dot{P}(t) = \dot{P}_0 \left(1 + \frac{t}{\tau_0}\right)^{\frac{2 - n}{n - 1}}
 
-        .. math:: \dot{P}(t) = \frac{B^2}{3.2 \cdot 10^{19} P(t)}
+        The value at birth follows from the magnetic field B.
+
+        .. math:: \dot{P}_0 = \frac{B^2}{(3.2 \cdot 10^{19})^2 P_0}
 
         Parameters
         ----------
@@ -169,7 +183,8 @@ class Pulsar:
             Time after birth of the pulsar.
         """
         t = Quantity(t, "yr")
-        return self.B**2 / (self.period(t) * B_CONST**2)
+        exponent = (2 - self.n) / (self.n - 1)
+        return self.P_dot_0 * (1 + (t / self.tau_0)) ** exponent
 
     def tau(self, t):
         r"""Characteristic age at real age t.
@@ -182,13 +197,15 @@ class Pulsar:
             Time after birth of the pulsar.
         """
         t = Quantity(t, "yr")
-        return self.period(t) / 2 * self.period_dot(t)
+        return self.period(t) / (2 * self.period_dot(t))
 
     def magnetic_field(self, t):
-        r"""Magnetic field at polar cap (assumed constant).
+        r"""Equatorial surface magnetic field.
 
         .. math::
             B = 3.2 \cdot 10^{19} (P\dot{P})^{1/2} \text{ Gauss}
+
+        It is constant for a braking index of 3 only.
 
         Parameters
         ----------

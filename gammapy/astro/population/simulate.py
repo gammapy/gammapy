@@ -107,14 +107,14 @@ def make_catalog_random_positions_sphere(
         Minimum and maximum distance. Default is "0 pc" and "1 pc", respectively.
     random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}
         Defines random number generator initialisation.
-        Default is "random-state".
+        Default is "random-seed".
         Passed to `~gammapy.utils.random.get_random_state`.
 
     Returns
     -------
     catalog : `~astropy.table.Table`
         Table with 3D position spherical coordinates.
-        Columns: lon (deg), lat (deg), distance(pc).
+        Columns: lon (rad), lat (rad), distance (pc).
     """
     distance_min = Quantity(distance_min).to_value("pc")
     distance_max = Quantity(distance_max).to_value("pc")
@@ -158,8 +158,8 @@ def make_base_catalog_galactic(
         Radial surface density distribution of sources.
         Default is "YK04".
     vel_dis : callable, optional
-        Proper motion velocity distribution of sources.
-        Default is "H05".
+        Distribution of the absolute birth velocity of sources. The direction
+        is isotropic. Default is "H05".
     max_age : `~astropy.units.Quantity`, optional
         Maximal age of the source.
         Default is "1e6 yr".
@@ -171,7 +171,7 @@ def make_base_catalog_galactic(
         Default is "1 cm-3".
     random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}
         Defines random number generator initialisation.
-        Default is "random-state".
+        Default is "random-seed".
         Passed to `~gammapy.utils.random.get_random_state`.
 
     Returns
@@ -230,8 +230,8 @@ def make_base_catalog_galactic(
     )
     v = Quantity(v, "km/s")
 
-    # Draw random direction of initial velocity
-    theta = Quantity(random_state.uniform(0, np.pi, x.size), "rad")
+    # Draw random direction of initial velocity, isotropic on the sphere
+    theta = Quantity(np.arccos(random_state.uniform(-1, 1, x.size)), "rad")
     phi = Quantity(random_state.uniform(0, 2 * np.pi, x.size), "rad")
 
     # Compute new position
@@ -304,7 +304,7 @@ def add_snr_parameters(table):
 
 def add_pulsar_parameters(
     table,
-    B_mean=12.05,
+    B_mean=12.65,
     B_stdv=0.55,
     P_mean=0.3,
     P_stdv=0.15,
@@ -312,22 +312,36 @@ def add_pulsar_parameters(
 ):
     """Add pulsar parameters to the table.
 
-    For the initial normal distribution of period and logB is given with
-    the default values.
+    The birth period and the logarithm of the equatorial surface magnetic field
+    are drawn from normal distributions. The default values are the ones of
+    the optimal model in Table 6 of [1]_.
 
     Parameters
     ----------
+    table : `~astropy.table.Table`
+        Table that requires at least the column "age" to be defined.
     B_mean : float, optional
-        The mean magnetic field. Default is 12.05 (log Gauss).
+        The mean of log10(B / Gauss). Default is 12.65.
     B_stdv : float, optional
-        The standard deviation magnetic field. Default is 0.55.
+        The standard deviation of log10(B / Gauss). Default is 0.55.
     P_mean : float, optional
-        The mean period. Default is 0.3 (seconds).
+        The mean of the birth period. Default is 0.3 (seconds).
     P_stdv : float, optional
-        The standard deviation period. Default is 0.15.
+        The standard deviation of the birth period. Default is 0.15 (seconds).
     random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}
         Defines random number generator initialisation.
         Passed to `~gammapy.utils.random.get_random_state`.
+
+    Returns
+    -------
+    table : `~astropy.table.Table`
+        Table with the additional columns "P0", "P1", "P0_birth", "P1_birth",
+        "CharAge", "Tau0", "L_PSR", "L0_PSR" and "B_PSR".
+
+    References
+    ----------
+    .. [1] `Faucher-Giguère and Kaspi (2006), "Birth and Evolution of Isolated Radio Pulsars"
+       <https://ui.adsabs.harvard.edu/abs/2006ApJ...643..332F>`_
     """
     random_state = get_random_state(random_state)
     # Read relevant columns
@@ -365,7 +379,7 @@ def add_pulsar_parameters(
     table["L_PSR"] = Column(l_psr, unit="erg s-1")
     table["L0_PSR"] = Column(l0_psr, unit="erg s-1")
     table["B_PSR"] = Column(
-        b_psr, unit="Gauss", description="Pulsar magnetic field at the poles"
+        b_psr, unit="Gauss", description="Pulsar equatorial surface magnetic field"
     )
     return table
 
@@ -414,28 +428,27 @@ def add_pwn_parameters(table):
 def add_observed_parameters(table, obs_pos=None):
     """Add observable parameters (such as sky position or distance).
 
-    Input table columns: x, y, z, extension, luminosity.
+    Input table columns: x, y, z, vx, vy, vz and optionally extension, luminosity.
 
-    Output table columns: distance, glon, glat, flux, angular_extension.
+    Output table columns: distance, GLON, GLAT, VGLON, VGLAT, RA, DEC and, for the
+    optional input columns, angular_extension, flux.
 
-    Position of observer in cartesian coordinates.
-    Center of galaxy as origin, x-axis goes through sun.
+    The input positions and velocities are in cartesian coordinates with the center
+    of the galaxy as origin and the Sun on the positive y-axis, see
+    `~gammapy.utils.coordinates.galactic`.
 
     Parameters
     ----------
     table : `~astropy.table.Table`
         Input table.
     obs_pos : tuple, optional
-        Observation position (X, Y, Z) in Galactocentric coordinates.
-        Default is None, which uses the Earth's position.
+        Not used. The observer is always at the position of the Sun.
 
     Returns
     -------
     table : `~astropy.table.Table`
         Modified input table with columns added.
     """
-    obs_pos = obs_pos or [astrometry.D_SUN_TO_GALACTIC_CENTER, 0, 0]
-
     # Get data
     x, y, z = table["x"].quantity, table["y"].quantity, table["z"].quantity
     vx, vy, vz = table["vx"].quantity, table["vy"].quantity, table["vz"].quantity

@@ -24,7 +24,7 @@ class SNR:
     theta : `~astropy.units.Quantity`
         Fraction of E_SN that goes into cosmic rays.
     n_ISM : `~astropy.units.Quantity`
-        ISM density (g cm^-3).
+        ISM number density (cm^-3).
     m_ejecta : `~astropy.units.Quantity`
         Ejecta mass (g).
     t_stop : `~astropy.units.Quantity`
@@ -70,10 +70,12 @@ class SNR:
             \left(\frac{M_{ej}}{M_{\odot}}\right)^{-1/2} t
             \text{ pc}
 
-        The radius during the Sedov-Taylor phase evolves like:
+        The radius during the Sedov-Taylor phase, which begins at
+        :math:`t_{begin}` (see ``sedov_taylor_begin``), evolves like:
 
         .. math::
-            r_{SNR}(t) \approx \left(\frac{E_{SN}}{\rho_{ISM}}\right)^{1/5}t^{2/5}
+            r_{SNR}(t) = r_{SNR}(t_{begin})
+            \left(\frac{t}{t_{begin}}\right)^{2/5}
 
         Parameters
         ----------
@@ -133,10 +135,10 @@ class SNR:
         .. math::
             L_{\gamma}(\geq 1TeV) \approx 10^{34} \theta
             \left(\frac{E_{SN}}{10^{51} erg}\right)
-            \left(\frac{\rho_{ISM}}{1.66\cdot 10^{-24} g/cm^{3}} \right)
+            \left(\frac{\rho_{ISM}}{1.67\cdot 10^{-24} g/cm^{3}} \right)
             \text{ s}^{-1}
 
-        Reference: https://ui.adsabs.harvard.edu/abs/1994A%26A...287..959D (Formula (7)).
+        Reference: https://ui.adsabs.harvard.edu/abs/1994A%26A...287..959D (Formula (9)).
 
         Parameters
         ----------
@@ -148,7 +150,7 @@ class SNR:
         t = Quantity(t, "yr")
         energy_min = Quantity(energy_min, "TeV")
 
-        # Flux in 1 k distance according to Drury formula 9
+        # Flux at 1 kpc distance according to Drury formula 9
         term_0 = energy_min / Quantity(1, "TeV")
         term_1 = self.e_sn / Quantity(1e51, "erg")
         term_2 = self.rho_ISM / (Quantity(1, "cm-3") * astropy.constants.m_p)
@@ -174,7 +176,7 @@ class SNR:
             t_{begin} \approx 200
             \left(\frac{E_{SN}}{10^{51}erg}\right)^{-1/2}
             \left(\frac{M_{ej}}{M_{\odot}}\right)^{5/6}
-            \left(\frac{\rho_{ISM}}{10^{-24}g/cm^3}\right)^{-1/3}
+            \left(\frac{\rho_{ISM}}{1.67\cdot 10^{-24}g/cm^3}\right)^{-1/3}
             \text{yr}
         """
         term1 = (self.e_sn / Quantity(1e51, "erg")) ** (-1.0 / 2)
@@ -189,15 +191,15 @@ class SNR:
         r"""Characteristic time scale when the Sedov-Taylor phase of the SNR's evolution ends.
 
         The end of the Sedov-Taylor phase of the SNR is defined by the condition, that the
-        temperature at the shock drops below T = 10^6 K.
+        temperature at the shock drops below ``t_stop``.
 
         The time scale is given by:
 
         .. math::
-            t_{end} \approx 43000
-            \left(\frac{m}{1.66\cdot 10^{-24}g}\right)^{5/6}
+            t_{end} \approx 36000
+            \left(\frac{T_{stop}}{10^6 K}\right)^{-5/6}
             \left(\frac{E_{SN}}{10^{51}erg}\right)^{1/3}
-            \left(\frac{\rho_{ISM}}{1.66\cdot 10^{-24}g/cm^3}\right)^{-1/3}
+            \left(\frac{\rho_{ISM}}{1.67\cdot 10^{-24}g/cm^3}\right)^{-1/3}
             \text{yr}
         """
         term1 = (
@@ -211,6 +213,9 @@ class SNR:
 
 class SNRTrueloveMcKee(SNR):
     """SNR model according to Truelove & McKee (1999).
+
+    The solution for a uniform ISM and ejecta with a uniform core and a power-law
+    envelope of index n = 9 is used (Table 6 of the reference).
 
     Reference: https://ui.adsabs.harvard.edu/abs/1999ApJS..120..299T
     """
@@ -229,7 +234,7 @@ class SNRTrueloveMcKee(SNR):
     def radius(self, t):
         r"""Outer shell radius at age t.
 
-        The radius during the free expansion phase is given by:
+        The radius during the ejecta-dominated phase is given by:
 
         .. math::
             R_{SNR}(t) = 1.12R_{ch}\left(\frac{t}{t_{ch}}\right)^{2/3}
@@ -305,6 +310,9 @@ class SNRTrueloveMcKee(SNR):
         .. math::
             R_{RS}(t) = \left[1.49 - 0.16 \frac{t - t_{core}}{t_{ch}} - 0.46
             \ln \left(\frac{t}{t_{core}}\right)\right]\frac{R_{ch}}{t_{ch}}t
+
+        It reaches the center at :math:`t \simeq 2.7t_{ch}`. The result is negative
+        for later times.
 
         Parameters
         ----------
