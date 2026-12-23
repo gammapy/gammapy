@@ -1,5 +1,4 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
-from gammapy.catalog.fermi import SourceCatalog4FHL
 import pytest
 import numpy as np
 from numpy.testing import assert_allclose
@@ -7,12 +6,14 @@ from astropy import units as u
 from astropy.time import Time
 from astropy.utils.data import get_pkg_data_filename
 from gammapy.catalog import (
+    CATALOG_REGISTRY,
     SourceCatalog2FHL,
     SourceCatalog2PC,
     SourceCatalog3FGL,
     SourceCatalog3FHL,
     SourceCatalog3PC,
     SourceCatalog4FGL,
+    SourceCatalog4FHL,
 )
 from gammapy.modeling.models import (
     ExpCutoffPowerLaw3FGLSpectralModel,
@@ -396,6 +397,13 @@ class TestFermi4FGLObject:
         assert table["flux_errn"].unit == "cm-2 s-1"
         assert_allclose(table["flux_errn"][0], 4.437058e-8, rtol=1e-3)
 
+    @pytest.mark.parametrize("interval", ["1-year", "2-month"])
+    def test_lightcurve_energy_range(self, interval):
+        # Geminga is steady: its mean flux must match the catalog spectrum
+        lc = self.cat["4FGL J0633.9+1746"].lightcurve(interval=interval)
+        assert_allclose(lc.energy_axis.edges.to_value("MeV"), [100, 100000])
+        assert_allclose(lc.norm.data.mean(), 1, atol=0.02)
+
     def test_lightcurve_dr4(self):
         dr4 = SourceCatalog4FGL("$GAMMAPY_DATA/catalogs/fermi/gll_psc_v35.fit.gz")
         source_dr4 = dr4[self.source_name]
@@ -649,6 +657,9 @@ class TestFermi4FHLObject:
         cls.source_name = "4FHL J0001.4-4153"  # first entry in the catalog
         cls.source = cls.cat[cls.source_name]
 
+    def test_registry(self):
+        assert CATALOG_REGISTRY.get_cls("4fhl") is SourceCatalog4FHL
+
     def test_name(self):
         assert self.source.name == self.source_name
 
@@ -707,6 +718,23 @@ class TestFermi4FHLObject:
 
         desired = [4.67781803e-12, 1.75178524e-12, 0.00000000e00]
         assert_allclose(flux_points.flux.data[:, 0, 0], desired, rtol=1e-3)
+
+    def test_flux_points_upper_limit(self):
+        source = self.cat["4FHL J0033.6-1921"]
+        table = source.flux_points_table
+
+        # 171 - 585 GeV has a measured flux with sqrt(TS) = 1.2, and
+        # 585 - 2000 GeV a null flux, see Table 2, note b of arXiv:2609.31457
+        assert_allclose(table["sqrt_ts"], [17.308, 1.2106, 0], rtol=1e-4)
+        assert_allclose(table["is_ul"], [False, False, True])
+        assert_allclose(table["flux"], [3.5427e-11, 1.5463e-12, 0], rtol=1e-4)
+        for name in ["flux_errn", "flux_errp"]:
+            assert_allclose(table[name], [6.7406e-12, 1.7722e-12, np.nan], rtol=1e-4)
+        assert_allclose(table["flux_ul"], [np.nan, np.nan, 5.4052e-12], rtol=1e-4)
+
+        # The threshold in the metadata selects the same upper limits
+        threshold = table.meta["sqrt_ts_threshold_ul"]
+        assert_allclose(table["sqrt_ts"] < threshold, table["is_ul"])
 
     def test_alias(self):
         for name in [

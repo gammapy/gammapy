@@ -11,6 +11,7 @@ Source catalogs
 * ``4fgl`` / `~gammapy.catalog.SourceCatalog4FGL` - LAT 8-year point source catalog
 * ``2fhl`` / `~gammapy.catalog.SourceCatalog2FHL` - LAT second high-energy source catalog
 * ``3fhl`` / `~gammapy.catalog.SourceCatalog3FHL` - LAT third high-energy source catalog
+* ``4fhl`` / `~gammapy.catalog.SourceCatalog4FHL` - LAT fourth high-energy source catalog
 * ``2PC`` / `~gammapy.catalog.SourceCatalog2PC` - LAT first pulsar catalog
 * ``3PC`` / `~gammapy.catalog.SourceCatalog3PC` - LAT second pulsar catalog
 * ``2hwc`` / `~gammapy.catalog.SourceCatalog2HWC` - 2HWC catalog from the HAWC observatory

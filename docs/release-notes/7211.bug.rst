@@ -1,0 +1,1 @@
+Fix 4FHL flux points, which used the 1 sigma error as upper limit for bands with a measured flux and sqrt(TS) < 2. Fix the energy range of 4FGL light curves, which is 100 MeV to 100 GeV. Add `~gammapy.catalog.SourceCatalog4FHL` to ``CATALOG_REGISTRY``.

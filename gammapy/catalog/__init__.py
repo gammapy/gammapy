@@ -10,12 +10,14 @@ from .fermi import (
     SourceCatalog3FHL,
     SourceCatalog3PC,
     SourceCatalog4FGL,
+    SourceCatalog4FHL,
     SourceCatalogObject2FHL,
     SourceCatalogObject2PC,
     SourceCatalogObject3FGL,
     SourceCatalogObject3FHL,
     SourceCatalogObject3PC,
     SourceCatalogObject4FGL,
+    SourceCatalogObject4FHL,
 )
 from .gammacat import SourceCatalogGammaCat, SourceCatalogObjectGammaCat
 from .hawc import (
@@ -41,6 +43,7 @@ CATALOG_REGISTRY = Registry(
         SourceCatalog4FGL,
         SourceCatalog2FHL,
         SourceCatalog3FHL,
+        SourceCatalog4FHL,
         SourceCatalog3PC,
         SourceCatalog3HWC,
         SourceCatalog2PC,
@@ -60,6 +63,7 @@ __all__ = [
     "SourceCatalog3FHL",
     "SourceCatalog3HWC",
     "SourceCatalog4FGL",
+    "SourceCatalog4FHL",
     "SourceCatalog2PC",
     "SourceCatalog3PC",
     "SourceCatalogGammaCat",
@@ -73,6 +77,7 @@ __all__ = [
     "SourceCatalogObject3FHL",
     "SourceCatalogObject3HWC",
     "SourceCatalogObject4FGL",
+    "SourceCatalogObject4FHL",
     "SourceCatalogObject2PC",
     "SourceCatalogObject3PC",
     "SourceCatalogObjectGammaCat",
