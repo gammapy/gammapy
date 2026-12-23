@@ -1201,8 +1201,8 @@ class Map(abc.ABC):
             ),
             task_name="Reprojection",
         )
-        for idx in ndindex(self.geom.shape_axes):
-            output_map.data[idx[0]] = maps[idx[0]].data
+        for idx, image in zip(ndindex(self.geom.shape_axes), maps):
+            output_map.data[idx[::-1]] = image.data
         return output_map
 
     @staticmethod

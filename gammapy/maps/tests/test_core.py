@@ -780,6 +780,30 @@ def test_map_reproject_by_image():
     assert_allclose(actual, [287.5, 1055.5, 1823.5], rtol=1e-3)
 
 
+def test_reproject_by_image_multiple_axes():
+    energy_axis = MapAxis.from_edges([1, 2, 3], name="energy")
+    time_axis = MapAxis.from_edges([0, 1, 2, 3], name="time")
+
+    geom = WcsGeom.create(
+        skydir=(0, 0),
+        binsz=0.1,
+        width=2,
+        axes=[energy_axis, time_axis],
+    )
+
+    m = Map.from_geom(geom)
+
+    shape = m.data.shape[:-2]
+
+    for idx in np.ndindex(shape):
+        m.data[idx] = np.ravel_multi_index(idx, shape) + 1
+
+    result = m.reproject_by_image(geom.to_image())
+
+    assert result.data.shape == m.data.shape
+    assert_allclose(result.data, m.data)
+
+
 def test_wcsndmap_reproject_allsky_car():
     geom = WcsGeom.create(binsz=10.0, proj="CAR", frame="icrs")
     m = WcsNDMap(geom)
