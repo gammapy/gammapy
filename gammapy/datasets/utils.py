@@ -370,10 +370,8 @@ def create_global_dataset(
         positions = SkyCoord(
             [d.counts.geom.center_skydir.transform_to(frame) for d in datasets]
         )
-        position = SkyCoord(positions.cartesian.mean(), frame="icrs")
-        position = SkyCoord(position.ra, position.dec, frame="icrs").transform_to(
-            frame
-        )  # drop fake distance
+        position = SkyCoord(positions.cartesian.mean(), frame=frame)
+        position = SkyCoord(position.spherical.lon, position.spherical.lat, frame=frame)
 
     binsz_list = []
     width_list = []
@@ -392,8 +390,8 @@ def create_global_dataset(
         energy_max_list.append(d.counts.geom.axes["energy"].edges.max())
         energy_true_min_list.append(d.exposure.geom.axes["energy_true"].edges.min())
         energy_true_max_list.append(d.exposure.geom.axes["energy_true"].edges.max())
-        ndecade = np.log10(energy_true_max_list[-1].value) - np.log10(
-            energy_true_min_list[-1].value
+        ndecade = np.log10(
+            (energy_true_max_list[-1] / energy_true_min_list[-1]).to_value("")
         )
         nbins = len(d.exposure.geom.axes[0].center)
         nbin_per_decade_list.append(np.ceil(nbins / ndecade))
