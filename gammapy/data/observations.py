@@ -15,7 +15,8 @@ from astropy.time import Time
 from astropy.units import Quantity
 from astropy.utils import lazyproperty
 import matplotlib.pyplot as plt
-from gammapy.irf import FoVAlignment
+from gammapy.irf import EDispKernelMap, FoVAlignment
+from gammapy.maps import Map
 from gammapy.utils.coordinates import FoVAltAzFrame, FoVICRSFrame
 from gammapy.utils.deprecation import GammapyDeprecationWarning
 from gammapy.utils.fits import LazyFitsData, earth_location_to_dict
@@ -457,7 +458,7 @@ class Observation:
         checker = ObservationChecker(self)
         return checker.run(checks=checks)
 
-    def peek(self, figsize=(15, 10)):
+    def peek(self, figsize=None):
         """Quick-look plots in a few panels.
 
         This method creates a figure displaying the available events and IRFs.
@@ -471,11 +472,12 @@ class Observation:
           containment fractions
         * Rad max plot : radius of the directional cut (rad max) as a function of energy
 
+        IRFs stored as maps (e.g. for HAWC) are shown at the center of their map.
 
         Parameters
         ----------
         figsize : tuple, optional
-            Figure size. Default is (15, 10).
+            Figure size. Default is None, e.g. (15, 10) for a grid of 2 rows and 3 columns.
         """
         plottable_hds = ["events", "aeff", "psf", "edisp", "bkg", "rad_max"]
 
@@ -483,35 +485,55 @@ class Observation:
         plot_hdus.sort()
 
         n_irfs = len(plot_hdus)
-        nrows = n_irfs // 2
-        ncols = 2 + n_irfs % 2
+        if n_irfs == 1:
+            nrows, ncols = 1, 1
+        else:
+            nrows = n_irfs // 2
+            ncols = 2 + n_irfs % 2
+
+        if figsize is None:
+            figsize = (5 * ncols, 5 * nrows)
 
         fig, axes = plt.subplots(
             nrows=nrows,
             ncols=ncols,
             figsize=figsize,
-            gridspec_kw={"wspace": 0.3, "hspace": 0.3},
+            squeeze=False,
         )
 
         for idx, (ax, name) in enumerate(zip_longest(axes.flat, plot_hdus)):
             if name == "aeff":
-                self.aeff.plot(ax=ax)
-                ax.set_title("Effective area")
+                if isinstance(self.aeff, Map):
+                    center = self.aeff.geom.center_skydir
+                    self.aeff.to_region_nd_map(center).plot(ax=ax)
+                    ax.set_title("Exposure (at map center)")
+                else:
+                    self.aeff.plot(ax=ax)
+                    ax.set_title("Effective area")
 
             if name == "bkg":
                 bkg = self.bkg
-                if not bkg.has_offset_axis:
-                    bkg = bkg.to_2d()
-                bkg.plot(ax=ax)
-                ax.set_title("Background rate")
+                if isinstance(bkg, Map):
+                    bkg.to_region_nd_map(bkg.geom.center_skydir).plot(ax=ax)
+                    ax.set_title("Background (at map center)")
+                else:
+                    if not bkg.has_offset_axis:
+                        bkg = bkg.to_2d()
+                    bkg.plot(ax=ax)
+                    ax.set_title("Background rate")
 
             if name == "psf":
                 self.psf.plot_containment_radius_vs_energy(ax=ax)
                 ax.set_title("Point spread function")
 
             if name == "edisp":
-                self.edisp.plot_bias(ax=ax, add_cbar=True)
-                ax.set_title("Energy dispersion")
+                if isinstance(self.edisp, EDispKernelMap):
+                    kernel = self.edisp.get_edisp_kernel()
+                    kernel.plot_matrix(ax=ax, add_cbar=True)
+                    ax.set_title("Energy dispersion (at map center)")
+                else:
+                    self.edisp.plot_bias(ax=ax, add_cbar=True)
+                    ax.set_title("Energy dispersion")
 
             if name == "rad_max":
                 self.rad_max.plot_rad_max_vs_energy(ax=ax)
@@ -526,6 +548,8 @@ class Observation:
 
             if name is None:
                 ax.set_visible(False)
+
+        fig.tight_layout()
 
     def select_time(self, time_interval, inverted=False):
         """Select a time interval of the observation.
