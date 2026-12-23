@@ -51,6 +51,13 @@ def squash_fluxpoints(flux_point, axis):
         New flux points object.
     """
     value_scan = flux_point.stat_scan.geom.axes["norm"].center
+    n_finite = np.isfinite(flux_point.stat_scan.data).sum(axis=-3)
+    if np.any((n_finite > 0) & (n_finite < len(value_scan))):
+        raise ValueError(
+            "Cannot combine fit statistic profiles with different norm values. "
+            "Compute them on the same norm values for all flux points."
+        )
+
     stat_scan = np.sum(flux_point.stat_scan.data, axis=0).ravel()
     f = interp1d(value_scan, stat_scan, kind="quadratic", bounds_error=False)
     f = interpolate_profile(value_scan, stat_scan)
@@ -231,6 +238,9 @@ class FluxPoints(FluxMaps):
     ):
         """Read precomputed flux points.
 
+        To read the fit statistic profiles of an SED file written by Fermipy use
+        ``sed_type="likelihood"``.
+
         Parameters
         ----------
         filename : str
@@ -264,6 +274,8 @@ class FluxPoints(FluxMaps):
             with fits.open(filename, checksum=checksum) as hdulist:
                 if "FLUXPOINTS" in hdulist:
                     fp = hdulist["FLUXPOINTS"]
+                elif "SED" in hdulist:  # Fermipy
+                    fp = hdulist["SED"]
                 else:
                     fp = hdulist[""]  # to handle older files
                 table = Table.read(fp)
@@ -334,21 +346,59 @@ class FluxPoints(FluxMaps):
 
     @staticmethod
     def _convert_loglike_columns(table):
-        # TODO: check sign and factor 2 here
-        # https://github.com/gammapy/gammapy/pull/2546#issuecomment-554274318
-        # The idea below is to support the format here:
-        # https://gamma-astro-data-formats.readthedocs.io/en/latest/spectra/flux_points/index.html#likelihood-columns
-        # but internally to go to the uniform "stat"
+        """Convert log-likelihood columns to fit statistics, i.e. -2 * log(L).
 
-        if "loglike" in table.colnames and "stat" not in table.colnames:
-            table["stat"] = 2 * table["loglike"]
+        In GADF ``dloglike_scan`` is relative to ``loglike_null``. Fermipy does not
+        write ``loglike_null`` and its ``dloglike_scan`` is relative to ``loglike``.
+        """
+        names = table.colnames
 
-        if "loglike_null" in table.colnames and "stat_null" not in table.colnames:
-            table["stat_null"] = 2 * table["loglike_null"]
+        if "loglike" in names and "stat" not in names:
+            table["stat"] = -2 * table["loglike"]
 
-        if "dloglike_scan" in table.colnames and "stat_scan" not in table.colnames:
-            table["stat_scan"] = 2 * table["dloglike_scan"]
+        if "loglike_null" in names and "stat_null" not in names:
+            table["stat_null"] = -2 * table["loglike_null"]
 
+        if "dloglike_scan" in names and "stat_scan" not in names:
+            reference = "loglike_null" if "loglike_null" in names else "loglike"
+            loglike_scan = table[reference][..., np.newaxis] + table["dloglike_scan"]
+            table["stat_scan"] = -2 * loglike_scan
+
+        return table
+
+    @staticmethod
+    def _align_stat_scan(table):
+        """Put the fit statistic profiles on a common norm axis.
+
+        If ``norm_scan`` differs between the profiles, the axis contains the values of
+        all of them. A profile is not interpolated: it is NaN at the values that
+        belong to other profiles only.
+        """
+        if not {"norm_scan", "stat_scan"}.issubset(table.colnames):
+            return table
+
+        norm_scan = np.ma.filled(table["norm_scan"].data, np.nan)
+        stat_scan = np.ma.filled(table["stat_scan"].data, np.nan)
+        table["stat_scan"] = stat_scan
+
+        if np.all(norm_scan == norm_scan.reshape((-1, norm_scan.shape[-1]))[0]):
+            return table
+
+        valid = np.isfinite(norm_scan)
+        nodes, first = np.unique(norm_scan[valid], return_index=True)
+        # Values that differ only by the round-off of their profile are the same node
+        norm_max = np.abs(norm_scan).max(axis=-1, keepdims=True, where=valid, initial=0)
+        atol = 1e-14 * np.broadcast_to(norm_max, norm_scan.shape)[valid][first]
+        nodes = nodes[np.diff(nodes, prepend=-np.inf) > atol]
+
+        aligned = np.full(norm_scan.shape[:-1] + nodes.shape, np.nan)
+        for idx in np.ndindex(norm_scan.shape[:-1]):
+            norm = norm_scan[idx][valid[idx]]
+            idx_nodes = np.searchsorted(nodes, norm, side="right") - 1
+            aligned[idx][idx_nodes] = stat_scan[idx][valid[idx]]
+
+        table["norm_scan"] = np.broadcast_to(nodes, aligned.shape)
+        table["stat_scan"] = aligned
         return table
 
     @staticmethod
@@ -408,6 +458,8 @@ class FluxPoints(FluxMaps):
                     energy=flat_if_equal(table["e_ref"].quantity),
                     values=flat_if_equal(table["ref_dnde"].quantity),
                 )
+
+        table = cls._align_stat_scan(table)
 
         maps = Maps()
         table.meta.setdefault("SED_TYPE", sed_type)
@@ -789,6 +841,7 @@ class FluxPoints(FluxMaps):
             else:
                 axis = self.geom.axes[axis_name]
 
+            axis_profiles = axis
             if isinstance(axis, TimeMapAxis) and not axis.is_contiguous:
                 axis = axis.to_contiguous()
 
@@ -803,7 +856,10 @@ class FluxPoints(FluxMaps):
 
             ts = self.ts_scan
 
+            norm_scan = ts.geom.axes["norm"].center.to_value("")
             norm_min, norm_max = ts.geom.axes["norm"].bounds.to_value("")
+            if axis.interp == "log" and norm_min <= 0:
+                norm_min = norm_scan[norm_scan > 0].min()
 
             flux = MapAxis.from_bounds(
                 norm_min * flux_ref.value.min(),
@@ -820,6 +876,21 @@ class FluxPoints(FluxMaps):
             coords[axis.name] = axis.center.reshape((-1, 1))
 
             z = ts.interp_by_coord(coords, values_scale="stat-profile")
+
+            # Profiles with their own norm values are not plotted outside of these.
+            # There is no profile in the gaps of a time axis.
+            norm = np.broadcast_to(norm, z.shape)
+            stat_scan = ts.data.reshape((axis_profiles.nbin, -1))
+            for idx_z, idx in enumerate(axis_profiles.coord_to_idx(axis.center)):
+                valid = np.isfinite(stat_scan[idx])
+                if idx >= 0 and 2 < valid.sum() < len(valid):
+                    interp = interp1d(
+                        norm_scan[valid],
+                        stat_scan[idx][valid],
+                        kind="quadratic",
+                        bounds_error=False,
+                    )
+                    z[idx_z] = interp(norm[idx_z])
 
             kwargs.setdefault("vmax", 0)
             kwargs.setdefault("vmin", -4)
