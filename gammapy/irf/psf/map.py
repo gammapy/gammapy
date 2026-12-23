@@ -290,11 +290,15 @@ class PSFMap(IRFMap):
 
         position = self._get_nearest_valid_position(position)
 
-        energy_axis = self.psf_map.geom.axes[self.energy_name]
+        # One radius per energy bin of the target geometry, whose images are
+        # filled below, evaluated within the energy nodes of the PSF table.
+        energy = geom.axes[self.energy_name].center
+        table_energy = self.psf_map.geom.axes[self.energy_name].center
+        energy = np.clip(energy, table_energy.min(), table_energy.max())
         kwargs = {
             "fraction": containment,
             "position": position,
-            self.energy_name: energy_axis.center,
+            self.energy_name: energy,
         }
         radii = self.containment_radius(**kwargs)
         if max_radius is None:
@@ -305,7 +309,7 @@ class PSFMap(IRFMap):
 
         n_radii = len(radii)
         factor = _psf_upsampling_factor(
-            self, geom, position, energy=None, precision_factor=precision_factor
+            self, geom, position, energy=energy, precision_factor=precision_factor
         )
         geom = geom.to_odd_npix(max_radius=max_radius)
         kernel_map = Map.from_geom(geom=geom)

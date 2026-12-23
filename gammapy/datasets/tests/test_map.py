@@ -273,6 +273,8 @@ def get_map_dataset(
 
 @requires_data()
 def test_map_dataset_weight(sky_model, geom, geom_etrue):
+    # The source prediction uses PSF containment at the three exposure energies.
+    expected_stat = 12822.833133
     dataset = get_map_dataset(geom, geom_etrue)
     dataset.stat_type = "cash_weighted"
 
@@ -281,10 +283,10 @@ def test_map_dataset_weight(sky_model, geom, geom_etrue):
 
     dataset.counts = dataset.npred()
     dataset.mask_safe = dataset.mask_fit
-    assert_allclose(dataset.stat_sum_likelihood(), 12824.506311)
+    assert_allclose(dataset.stat_sum_likelihood(), expected_stat)
 
     dataset.mask_fit = dataset.mask_fit * 3.0
-    assert_allclose(dataset.stat_sum_likelihood(), 3.0 * 12824.506311)
+    assert_allclose(dataset.stat_sum_likelihood(), 3.0 * expected_stat)
 
     dataset = get_map_dataset(geom, geom_etrue, weighted=True)
     assert dataset.stat_type == "cash_weighted"
@@ -294,10 +296,10 @@ def test_map_dataset_weight(sky_model, geom, geom_etrue):
 
     dataset.counts = dataset.npred()
     dataset.mask_safe = dataset.mask_fit
-    assert_allclose(dataset.stat_sum_likelihood(), 12824.506311)
+    assert_allclose(dataset.stat_sum_likelihood(), expected_stat)
 
     dataset.mask_fit = dataset.mask_fit * 3.0
-    assert_allclose(dataset.stat_sum_likelihood(), 3.0 * 12824.506311)
+    assert_allclose(dataset.stat_sum_likelihood(), 3.0 * expected_stat)
 
     dataset = get_map_dataset(geom, geom_etrue, weighted=True)
     assert dataset.stat_type == "cash_weighted"
@@ -307,7 +309,7 @@ def test_map_dataset_weight(sky_model, geom, geom_etrue):
 
     dataset.counts = dataset.npred()
     dataset.mask_safe = dataset.mask_fit * 3.0
-    assert_allclose(dataset.stat_sum_likelihood(), 3.0 * 12824.506311)
+    assert_allclose(dataset.stat_sum_likelihood(), 3.0 * expected_stat)
 
 
 def test_map_dataset_name():
