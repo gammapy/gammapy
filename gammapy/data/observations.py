@@ -204,10 +204,44 @@ class Observation:
     @gti.setter
     def gti(self, value):
         if self.gti is not None and self.events is not None:
-            raise ValueError("GTI cannot be redefined if events is not None.")
+            raise ValueError(
+                "GTI cannot be redefined if events is not None. "
+                "Use `Observation.set_gti` instead."
+            )
         if not isinstance(value, GTI):
             raise TypeError(f"GTI must be an GTI instance, got: {type(value)}")
         self._gti = value
+
+    def set_gti(self, gti):
+        """Replace the GTI of the observation and filter the events with it.
+
+        The filtering of the events by the GTI is activated (see
+        `~gammapy.data.Observation.set_gti_filter`), so that the events stay
+        consistent with the new GTI. A time selection already applied with
+        `~gammapy.data.Observation.select_time` also applies to the new GTI.
+        The observation is modified in place.
+
+        Parameters
+        ----------
+        gti : `~gammapy.data.GTI`
+            New good time intervals, e.g. obtained with
+            `~gammapy.data.GTI.delete_interval` to remove a bad time interval.
+
+        Examples
+        --------
+        >>> from astropy.time import Time
+        >>> from gammapy.data import DataStore
+        >>> data_store = DataStore.from_dir("$GAMMAPY_DATA/hess-dl3-dr1")
+        >>> obs = data_store.obs(23523)
+        >>> bad_interval = Time(["2004-12-04T22:15:00", "2004-12-04T22:20:00"])
+        >>> obs.set_gti(obs.gti.delete_interval(bad_interval))
+        >>> obs.apply_gti_filter
+        True
+        """
+        if not isinstance(gti, GTI):
+            raise TypeError(f"GTI must be an GTI instance, got: {type(gti)}")
+        self._gti = gti
+        self.set_gti_filter(True)
 
     @property
     def apply_gti_filter(self):

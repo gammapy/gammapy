@@ -490,6 +490,64 @@ def test_observation_check_events_gti_ok():
     assert records[0]["level"] == "debug"
 
 
+def test_observation_set_gti():
+    obs = make_gti_test_observation()
+    time_ref = obs.gti.time_ref
+    assert not obs.apply_gti_filter
+
+    # remove a bad time interval, e.g. a passing cloud
+    new_gti = obs.gti.delete_interval(time_ref + [4.0, 21.0] * u.s)
+    obs.set_gti(new_gti)
+
+    assert obs.apply_gti_filter
+    assert_allclose(obs.gti.met_start.to_value("s"), [0.0, 21.0], atol=1e-6)
+    assert_allclose(obs.gti.met_stop.to_value("s"), [4.0, 30.0], atol=1e-6)
+    assert_allclose((obs.events.time - time_ref).to_value("s"), [0.0, 22.0])
+    assert_allclose(obs.observation_time_duration.to_value("s"), 13.0)
+
+
+def test_observation_set_gti_select_time():
+    obs = make_gti_test_observation()
+    time_ref = obs.gti.time_ref
+    obs = obs.select_time(time_ref + [1.0, 25.0] * u.s)
+
+    obs.set_gti(obs.gti.delete_interval(time_ref + [4.0, 21.0] * u.s))
+
+    # the time selection also applies to the new GTI
+    assert_allclose(
+        (obs.gti.time_start - time_ref).to_value("s"), [1.0, 21.0], atol=1e-6
+    )
+    assert_allclose(
+        (obs.gti.time_stop - time_ref).to_value("s"), [4.0, 25.0], atol=1e-6
+    )
+    assert_allclose((obs.events.time - time_ref).to_value("s"), [22.0])
+
+
+def test_observation_set_gti_shared_filter():
+    obs_filter = ObservationFilter()
+    obs_1 = make_gti_test_observation()
+    obs_2 = make_gti_test_observation()
+    obs_1.obs_filter = obs_filter
+    obs_2.obs_filter = obs_filter
+
+    obs_1.set_gti(obs_1.gti.delete_interval(obs_1.gti.time_ref + [4.0, 21.0] * u.s))
+
+    assert obs_1.apply_gti_filter
+    assert not obs_2.apply_gti_filter
+    assert len(obs_2.events.table) == 7
+
+
+def test_observation_set_gti_errors():
+    obs = make_gti_test_observation()
+
+    with pytest.raises(TypeError):
+        obs.set_gti(obs.gti.table)
+
+    # the setter still refuses to redefine the GTI
+    with pytest.raises(ValueError, match="Use `Observation.set_gti` instead"):
+        obs.gti = obs.gti
+
+
 @requires_data()
 def test_observation_write(tmp_path):
     obs = Observation.read(
