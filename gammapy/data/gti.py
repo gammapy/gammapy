@@ -328,6 +328,11 @@ class GTI:
         gti : `GTI`
             Copy of the GTI table with selection applied.
         """
+        if inverted:
+            # keep everything outside the time interval, cropping or splitting
+            # the GTIs overlapping it
+            return self.delete_interval(time_interval)
+
         interval_start, interval_stop = time_interval
         interval_start.format = self.time_start.format
         interval_stop.format = self.time_stop.format
@@ -335,18 +340,6 @@ class GTI:
         # get GTIs that fall within the time_interval
         mask = self.time_start <= interval_stop
         mask &= self.time_stop > interval_start
-
-        if inverted:
-            gti_selected = self.table[~mask]
-            mask = (gti_selected["START"] >= interval_start) & (
-                gti_selected["STOP"] >= interval_stop
-            )
-            gti_selected["START"][mask] = interval_stop
-            mask = (gti_selected["START"] <= interval_start) & (
-                gti_selected["STOP"] <= interval_stop
-            )
-            gti_selected["STOP"][mask] = interval_start
-            return self.__class__(gti_selected)
 
         gti_within = self.table[mask]
 
@@ -357,7 +350,7 @@ class GTI:
 
         gti_within["STOP"] = np.clip(gti_within["STOP"], interval_start, interval_stop)
 
-        return self.__class__(gti_within)
+        return self.__class__(gti_within, reference_time=self.time_ref)
 
     def delete_interval(self, time_interval):
         """Delete a time interval from the GTIs.

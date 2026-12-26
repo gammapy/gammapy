@@ -131,7 +131,38 @@ def test_select_time(time_interval, expected_length, expected_times):
 
     gti_selected_inverted = gti.select_time(time_interval, inverted=True)
 
-    assert len(gti_selected_inverted.table) == 39042 - expected_length
+    # the selection and its inverse split the total GTI duration
+    # (time_sum is not defined for an empty GTI)
+    time_sum_selected = gti_selected.time_sum if expected_length else 0 * u.s
+    assert_allclose(
+        (time_sum_selected + gti_selected_inverted.time_sum).to_value("s"),
+        gti.time_sum.to_value("s"),
+        rtol=1e-9,
+    )
+
+
+def test_select_time_inverted_crops_overlapping_gti():
+    time_ref = Time("2010-01-01")
+    gti = make_gti(
+        {"START": [0, 200] * u.s, "STOP": [100, 300] * u.s}, time_ref=time_ref
+    )
+
+    gti_selected = gti.select_time(time_ref + [40, 60] * u.s, inverted=True)
+
+    assert_allclose(gti_selected.met_start.to_value("s"), [0, 60, 200], atol=1e-6)
+    assert_allclose(gti_selected.met_stop.to_value("s"), [40, 100, 300], atol=1e-6)
+
+
+@pytest.mark.parametrize("inverted", [False, True])
+def test_select_time_reference_time(inverted):
+    time_ref = Time("2010-01-01")
+    gti = make_gti(
+        {"START": [0, 200] * u.s, "STOP": [100, 300] * u.s}, time_ref=time_ref
+    )
+
+    gti_selected = gti.select_time(time_ref + [50, 150] * u.s, inverted=inverted)
+
+    assert_time_allclose(gti_selected.time_ref, time_ref)
 
 
 def test_gti_delete_intervals():
