@@ -24,7 +24,7 @@ from gammapy.utils.scripts import make_path
 from gammapy.utils.testing import Checker
 from gammapy.utils.time import time_ref_to_dict, time_relative_to_ref
 from .event_list import EventList, EventListChecker
-from .filters import ObservationFilter
+from .filters import ObservationFilter, _events_in_gti_mask
 from .gti import GTI
 from .metadata import ObservationMetaData
 from .pointing import FixedPointingInfo
@@ -179,8 +179,14 @@ class Observation:
 
     @property
     def events(self):
-        """Event list of the observation as an `~gammapy.data.EventList`."""
-        events = self.obs_filter.filter_events(self._events)
+        """Event list of the observation as an `~gammapy.data.EventList`.
+
+        If the GTI filtering is active (see
+        `~gammapy.data.Observation.set_gti_filter`), only the events lying within
+        the GTIs of the observation are returned.
+        """
+        gti = self.gti if self.obs_filter.apply_gti else None
+        events = self.obs_filter.filter_events(self._events, gti=gti)
         return events
 
     @events.setter
@@ -202,6 +208,31 @@ class Observation:
         if not isinstance(value, GTI):
             raise TypeError(f"GTI must be an GTI instance, got: {type(value)}")
         self._gti = value
+
+    @property
+    def apply_gti_filter(self):
+        """Whether the events are filtered by the GTIs of the observation (bool).
+
+        Use `~gammapy.data.Observation.set_gti_filter` to change it.
+        """
+        return self.obs_filter.apply_gti
+
+    def set_gti_filter(self, apply=False):
+        """Activate or deactivate the filtering of the events by the GTIs.
+
+        When active, `~gammapy.data.Observation.events` only returns the events
+        lying within the GTI of the observation. The observation is modified in
+        place.
+
+        Parameters
+        ----------
+        apply : bool, optional
+            Whether to filter the events by the GTI. Default is False.
+        """
+        # Copy the filter so that observations sharing it are not modified
+        obs_filter = self.obs_filter.copy()
+        obs_filter.apply_gti = bool(apply)
+        self.obs_filter = obs_filter
 
     @staticmethod
     def _get_obs_info(
@@ -807,6 +838,20 @@ class Observations(collections.abc.MutableSequence):
                         new_obs_list.append(new_obs)
         return self.__class__(new_obs_list)
 
+    def set_gti_filter(self, apply=False):
+        """Activate or deactivate the filtering of the events by the GTI.
+
+        Calls `~gammapy.data.Observation.set_gti_filter` for each observation,
+        which is modified in place.
+
+        Parameters
+        ----------
+        apply : bool, optional
+            Whether to filter the events by the GTI. Default is False.
+        """
+        for obs in self:
+            obs.set_gti_filter(apply)
+
     def _ipython_key_completions_(self):
         return self.ids
 
@@ -868,6 +913,7 @@ class ObservationChecker(Checker):
         "aeff": "check_aeff",
         "edisp": "check_edisp",
         "psf": "check_psf",
+        "events_gti": "check_events_gti",
     }
 
     def __init__(self, observation):
@@ -886,6 +932,28 @@ class ObservationChecker(Checker):
             return
 
         yield from EventListChecker(events).run()
+
+    def check_events_gti(self):
+        """Check that all events of the data lie within the GTI."""
+        yield self._record(level="debug", msg="Starting events GTI check")
+
+        try:
+            # The unfiltered data, so that the check is independent of the filters
+            events = self.observation._events
+            gti = self.observation._gti
+        except Exception:
+            yield self._record(level="warning", msg="Loading events or GTI failed")
+            return
+
+        if events is None or gti is None:
+            return
+
+        n_outside = int(np.sum(~_events_in_gti_mask(events, gti)))
+        if n_outside > 0:
+            yield self._record(
+                level="warning",
+                msg=f"{n_outside} events lie outside the GTI",
+            )
 
     # TODO: split this out into a GTIChecker
     def check_gti(self):
