@@ -37,6 +37,26 @@ def test_data_store_hd_hap(data_store):
 
 
 @requires_data()
+def test_data_store_apply_gti_filter(data_store):
+    obs = data_store.obs(obs_id=23523)
+    assert not obs.apply_gti_filter
+    assert len(obs.events.table) == 7613
+
+    obs = data_store.obs(obs_id=23523, apply_gti_filter=True)
+    assert obs.apply_gti_filter
+    assert len(obs.events.table) == 7612
+
+    observations = data_store.get_observations([23523, 23526], apply_gti_filter=True)
+    assert all(obs.apply_gti_filter for obs in observations)
+    assert [len(obs.events.table) for obs in observations] == [7612, 7578]
+
+    groups = data_store.get_observation_groups(
+        "OBJECT", obs_id=[23523, 23526], apply_gti_filter=True
+    )
+    assert all(obs.apply_gti_filter for obs in groups["OBJECT_Crab Nebula"])
+
+
+@requires_data()
 def test_data_store_from_dir():
     """Test the `from_dir` method."""
     data_store_rel_path = DataStore.from_dir(
