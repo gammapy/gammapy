@@ -207,6 +207,36 @@ def test_gti_delete_intervals():
     )
 
 
+@pytest.mark.parametrize(
+    "interval, expected_start, expected_stop",
+    [
+        # deleted interval within a GTI: the GTI is split in two
+        ([40, 60], [0, 60, 200], [40, 100, 300]),
+        # deleted interval overlapping the start of a GTI: the GTI is cropped
+        ([150, 250], [0, 250], [100, 300]),
+        # deleted interval containing a GTI: the GTI is removed
+        ([150, 350], [0], [100]),
+        # deleted interval in a gap: the GTIs are unchanged
+        ([120, 180], [0, 200], [100, 300]),
+    ],
+)
+def test_gti_delete_interval_cases(interval, expected_start, expected_stop):
+    time_ref = Time("2010-01-01")
+    gti = make_gti(
+        {"START": [0, 200] * u.s, "STOP": [100, 300] * u.s}, time_ref=time_ref
+    )
+
+    gti_trim = gti.delete_interval(time_ref + interval * u.s)
+
+    assert_allclose(gti_trim.met_start.to_value("s"), expected_start, atol=1e-6)
+    assert_allclose(gti_trim.met_stop.to_value("s"), expected_stop, atol=1e-6)
+    assert_time_allclose(gti_trim.time_ref, time_ref)
+
+    # the input GTI is not modified
+    assert_allclose(gti.met_start.to_value("s"), [0, 200], atol=1e-6)
+    assert_allclose(gti.met_stop.to_value("s"), [100, 300], atol=1e-6)
+
+
 def test_gti_stack():
     time_ref = Time("2010-01-01")
     gti1 = make_gti({"START": [0, 2] * u.s, "STOP": [1, 3] * u.s}, time_ref=time_ref)

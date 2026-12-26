@@ -360,12 +360,15 @@ class GTI:
         return self.__class__(gti_within)
 
     def delete_interval(self, time_interval):
-        """Select and crop GTIs in time interval.
+        """Delete a time interval from the GTIs.
+
+        A GTI containing the deleted interval is split in two, a GTI overlapping
+        it is cropped and a GTI lying within it is removed.
 
         Parameters
         ----------
         time_interval : [`astropy.time.Time`, `astropy.time.Time`]
-            Start and stop time for the selection.
+            Start and stop time of the interval to delete.
 
         Returns
         -------
@@ -376,17 +379,20 @@ class GTI:
         interval_start.format = self.time_start.format
         interval_stop.format = self.time_stop.format
 
-        trim_table = self.table.copy()
+        table = self.table
 
-        trim_table["STOP"][
-            (self.time_start < interval_start) & (self.time_stop > interval_start)
-        ] = interval_start
-        trim_table["START"][
-            (self.time_start < interval_stop) & (self.time_stop > interval_stop)
-        ] = interval_stop
-        mask = (self.time_stop > interval_stop) | (self.time_start < interval_start)
+        # Part of each GTI before the deleted interval
+        before = table[table["START"] < interval_start]
+        before["STOP"][before["STOP"] > interval_start] = interval_start
 
-        return self.__class__(trim_table[mask])
+        # Part of each GTI after the deleted interval
+        after = table[table["STOP"] > interval_stop]
+        after["START"][after["START"] < interval_stop] = interval_stop
+
+        trim_table = vstack([before, after])
+        trim_table.sort("START")
+
+        return self.__class__(trim_table, reference_time=self.time_ref)
 
     def stack(self, other):
         """Stack with another GTI in place.
