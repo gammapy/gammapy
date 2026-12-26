@@ -234,14 +234,34 @@ Releasing the final version
     git push
 
 #. Next, you need to manually trigger the ``cffconvert`` workflow
-   `here <https://github.com/gammapy/gammapy/actions/workflows/cffconvert.yml>`__.
-   This allows conversion and validation of the ``codemeta.json`` to ``zenodo.json``,
-   to allow for the automatic release on Zenodo.
+   `here <https://github.com/gammapy/gammapy/actions/workflows/cffconvert.yml>`__,
+   selecting the release branch (e.g. ``v2.0.x``) in "Use workflow from".
+   This regenerates and validates ``codemeta.json`` and ``.zenodo.json`` from ``CITATION.cff``,
+   to allow for the automatic release on Zenodo. The workflow opens a PR against the release branch:
+   check that ``codemeta.json`` carries the new ``softwareVersion`` and ``dateModified``, then merge it
+   **before** tagging, so that the tag contains the up-to-date metadata.
 
 #. Locally create a new release tag like ``v2.0`` for Gammapy and push the tag to upstream::
 
     git tag -s v2.0 -m "Tagging v2.0"
     git push upstream v2.0
+
+#. Bring the release metadata back to ``main``. The ``CITATION.cff``, ``codemeta.json`` and ``.zenodo.json``
+   files updated above only live on the release branch, whereas metadata harvesters (e.g. the OSSR or
+   software metadata quality checkers) read the default branch. Open a PR against ``main`` with these
+   three files taken from the release tag::
+
+    git fetch upstream
+    git checkout -b release-metadata-v2.0 upstream/main
+    git checkout v2.0 -- CITATION.cff codemeta.json .zenodo.json
+    git diff --cached upstream/main
+    git commit -s -m "Update citation metadata for v2.0"
+    git push origin release-metadata-v2.0
+
+   Check the diff before committing: changes made on ``main`` since the release branch was created
+   (e.g. new authors in ``CITATION.cff``) must be kept. If ``CITATION.cff`` differs, keep the ``main``
+   version with only the release ``version`` and ``date-released``, and re-run the ``cffconvert``
+   workflow on ``main`` instead of copying ``codemeta.json`` and ``.zenodo.json``.
 
 #. In the `gammapy-docs repo <https://github.com/gammapy/gammapy-docs>`__:
 
