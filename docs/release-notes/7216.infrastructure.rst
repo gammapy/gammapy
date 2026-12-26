@@ -1,0 +1,1 @@
+Refresh ``codemeta.json`` and ``.zenodo.json``, keep them in sync with releases, and require ``requests>=2.32.0`` and ``tqdm>=4.66.3``.

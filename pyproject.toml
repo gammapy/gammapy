@@ -30,8 +30,8 @@ dependencies = [
     "pydantic>=2.8.0",
     "iminuit>=2.26.0",
     "matplotlib>=3.8",
-    "requests",
-    "tqdm",
+    "requests>=2.32.0",
+    "tqdm>=4.66.3",
 ]
 dynamic = ["version"]
 

@@ -9,12 +9,32 @@ from datetime import UTC, datetime
 
 log = logging.getLogger(__name__)
 
+README_URL = "https://github.com/gammapy/gammapy/blob/main/README.rst"
+
+
+def _rename_key(obj, old, new):
+    """Recursively rename a dictionary key, leaving all values untouched."""
+    if isinstance(obj, dict):
+        return {
+            (new if key == old else key): _rename_key(value, old, new)
+            for key, value in obj.items()
+        }
+    if isinstance(obj, list):
+        return [_rename_key(item, old, new) for item in obj]
+    return obj
+
 
 def update_codemeta(maintainers, filename, setup_file=None):
     log.info(f"Updating {filename}")
     # add potentially missing content
     with open(filename, "r") as f:
         data = json.load(f)
+
+    # fix attributes mislabelled by cffconvert: renaming keys only, so that
+    # values containing these words (e.g. descriptions, URLs) stay intact
+    data = _rename_key(data, "legalName", "name")
+    if "version" in data:
+        data["softwareVersion"] = data.pop("version")
 
     data["maintainer"] = [
         a for a in data["author"] if a.get("familyName") in maintainers
@@ -24,7 +44,7 @@ def update_codemeta(maintainers, filename, setup_file=None):
         "10.13039/501100000780::101129751",
         "10.13039/501100000780::824064",
     ]  # , "10.3030/101131928::101131928"]
-    data["readme"] = "https://gammapy.org"
+    data["readme"] = README_URL
     data["issueTracker"] = "https://github.com/gammapy/gammapy/issues"
     data["developmentStatus"] = ("active",)
     data["email"] = "GAMMAPY-COORDINATION-L@IN2P3.FR"
@@ -44,16 +64,6 @@ def update_codemeta(maintainers, filename, setup_file=None):
 
     with open(filename, "w") as f:
         json.dump(data, f, indent=4)
-
-    # replace bad labelled attributes
-    with open(filename, "r") as f:
-        content = f.read()
-
-    content = content.replace("legalName", "name")
-    content = content.replace("version", "softwareVersion")
-
-    with open(filename, "w") as f:
-        f.write(content)
 
 
 @click.command()
