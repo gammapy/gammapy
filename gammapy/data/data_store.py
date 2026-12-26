@@ -13,6 +13,7 @@ import gammapy.utils.time as tu
 from gammapy.utils.pbar import progress_bar
 from gammapy.utils.scripts import make_path
 from gammapy.utils.testing import Checker
+from .filters import ObservationFilter
 from .hdu_index_table import HDUIndexTable
 from .obs_table import ObservationTable, ObservationTableChecker
 from .observations import Observation, ObservationChecker, Observations
@@ -263,7 +264,13 @@ class DataStore:
         else:
             return s
 
-    def obs(self, obs_id, required_irf="full-enclosure", require_events=True):
+    def obs(
+        self,
+        obs_id,
+        required_irf="full-enclosure",
+        require_events=True,
+        apply_gti_filter=False,
+    ):
         """Access a given `~gammapy.data.Observation`.
 
         Parameters
@@ -289,6 +296,10 @@ class DataStore:
             Default is `"full-enclosure"`.
         require_events : bool, optional
             Require events and gti table or not. Default is True.
+        apply_gti_filter : bool, optional
+            Whether to keep only the events lying within the GTI of the observation.
+            It can be changed later with `~gammapy.data.Observation.set_gti_filter`.
+            Default is False.
 
         Returns
         -------
@@ -344,6 +355,8 @@ class DataStore:
             observation_metadata_location.hdu_class = "observation_metadata"
             kwargs["meta"] = observation_metadata_location
 
+        kwargs["obs_filter"] = ObservationFilter(apply_gti=apply_gti_filter)
+
         return Observation(**kwargs)
 
     def get_observations(
@@ -353,6 +366,7 @@ class DataStore:
         required_irf="full-enclosure",
         require_events=True,
         selection=None,
+        apply_gti_filter=False,
     ):
         """Generate a `~gammapy.data.Observations`.
 
@@ -397,6 +411,10 @@ class DataStore:
             and if it is in the list of obs_id.
             If None, default is all observations ordered by OBS_ID are returned.
             Default is None.
+        apply_gti_filter : bool, optional
+            Whether to keep only the events lying within the GTIs of each observation.
+            It can be changed later with `~gammapy.data.Observation.set_gti_filter`.
+            Default is False.
 
         Returns
         -------
@@ -428,7 +446,12 @@ class DataStore:
 
         for _ in progress_bar(obs_id_selection, desc="Obs Id"):
             try:
-                obs = self.obs(_, required_irf, require_events)
+                obs = self.obs(
+                    _,
+                    required_irf,
+                    require_events,
+                    apply_gti_filter=apply_gti_filter,
+                )
             except MissingRequiredHDU as e:
                 log.warning(f"Skipping run with missing HDUs; {e}")
                 continue
@@ -446,6 +469,7 @@ class DataStore:
         required_irf="full-enclosure",
         require_events=True,
         selection=None,
+        apply_gti_filter=False,
     ):
         """Generate groups of `~gammapy.data.Observations` with a shared property.
 
@@ -489,6 +513,10 @@ class DataStore:
             and if it is in the list of obs_id.
             If None, default is all observations ordered by OBS_ID are returned.
             Default is None.
+        apply_gti_filter : bool, optional
+            Whether to keep only the events lying within the GTIs of each observation.
+            It can be changed later with `~gammapy.data.Observation.set_gti_filter`.
+            Default is False.
 
         Returns
         -------
@@ -530,6 +558,7 @@ class DataStore:
                 skip_missing=skip_missing,
                 required_irf=required_irf,
                 require_events=require_events,
+                apply_gti_filter=apply_gti_filter,
             )
         return result
 

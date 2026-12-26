@@ -386,12 +386,108 @@ class TestObservationChecker:
 
         observation = self.data_store.obs(110380)
         records = list(observation.check())
-        assert len(records) == 10
+        assert len(records) == 12
         assert records[1]["msg"] == "Loading events failed"
         assert records[3]["msg"] == "Loading GTI failed"
         assert records[5]["msg"] == "Loading aeff failed"
         assert records[7]["msg"] == "Loading edisp failed"
         assert records[9]["msg"] == "Loading psf failed"
+        assert records[11]["msg"] == "Loading events or GTI failed"
+
+
+def make_gti_test_observation():
+    """Observation with events in and out of a GTI with a gap."""
+    time_ref = Time("2025-01-01T00:00:00", scale="tt")
+    table = Table()
+    times = [0.0, 5.0, 10.0, 15.0, 20.0, 22.0, 30.0] * u.s
+    table["RA"] = np.zeros(len(times)) * u.deg
+    table["DEC"] = np.zeros(len(times)) * u.deg
+    table["ENERGY"] = np.ones(len(times)) * u.TeV
+    table["TIME"] = time_ref + times
+    events = EventList(table)
+
+    gti = GTI.create([0.0, 20.0] * u.s, [10.0, 30.0] * u.s, reference_time=time_ref)
+    return Observation(obs_id=1, gti=gti, events=events)
+
+
+def test_observation_gti_filter():
+    obs = make_gti_test_observation()
+
+    assert not obs.apply_gti_filter
+    assert len(obs.events.table) == 7
+
+    obs.set_gti_filter(True)
+    assert obs.apply_gti_filter
+    assert_allclose(
+        (obs.events.time - obs.gti.time_ref).to_value("s"), [0.0, 5.0, 20.0, 22.0]
+    )
+
+    # Without argument, the filtering is deactivated
+    obs.set_gti_filter()
+    assert not obs.apply_gti_filter
+    assert len(obs.events.table) == 7
+
+
+def test_observation_gti_filter_shared_filter():
+    obs_filter = ObservationFilter()
+    obs_1 = make_gti_test_observation()
+    obs_2 = make_gti_test_observation()
+    obs_1.obs_filter = obs_filter
+    obs_2.obs_filter = obs_filter
+
+    obs_1.set_gti_filter(True)
+    assert obs_1.apply_gti_filter
+    assert not obs_2.apply_gti_filter
+    assert not obs_filter.apply_gti
+
+
+def test_observation_gti_filter_select_time():
+    obs = make_gti_test_observation()
+    obs.set_gti_filter(True)
+
+    time_ref = obs.gti.time_ref
+    new_obs = obs.select_time(time_ref + [4.0, 21.0] * u.s)
+
+    assert new_obs.apply_gti_filter
+    assert_allclose(
+        (new_obs.events.time - time_ref).to_value("s"),
+        [5.0, 20.0],
+    )
+
+
+def test_observations_gti_filter():
+    observations = Observations(
+        [make_gti_test_observation(), make_gti_test_observation()]
+    )
+
+    observations.set_gti_filter(True)
+    assert all(obs.apply_gti_filter for obs in observations)
+    assert all(len(obs.events.table) == 4 for obs in observations)
+
+    observations.set_gti_filter(False)
+    assert not any(obs.apply_gti_filter for obs in observations)
+
+
+def test_observation_check_events_gti():
+    obs = make_gti_test_observation()
+    # the check uses the unfiltered data
+    obs.set_gti_filter(True)
+
+    records = list(obs.check(checks=["events_gti"]))
+    assert len(records) == 2
+    assert records[1]["level"] == "warning"
+    assert records[1]["msg"] == "3 events lie outside the GTI"
+
+
+def test_observation_check_events_gti_ok():
+    obs = make_gti_test_observation()
+    obs.set_gti_filter(True)
+    # new observation holding only the events within the GTI
+    obs_in_gti = Observation(obs_id=1, gti=obs.gti, events=obs.events)
+
+    records = list(obs_in_gti.check(checks=["events_gti"]))
+    assert len(records) == 1
+    assert records[0]["level"] == "debug"
 
 
 @requires_data()

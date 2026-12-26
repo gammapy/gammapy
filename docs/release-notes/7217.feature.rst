@@ -1,0 +1,1 @@
+Add an optional filtering of the events by the GTI, with ``apply_gti_filter`` in `~gammapy.data.DataStore.get_observations` and `~gammapy.data.Observations.set_gti_filter`.
