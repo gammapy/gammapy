@@ -540,7 +540,10 @@ def test_psf_map_reco(tmpdir):
     assert_allclose(value, [0.1, 0.2, 0.3] * u.deg, rtol=1e-2)
 
     value = psf_map.containment_radius_map(energy=1 * u.TeV, fraction=0.394)
-    assert_allclose(value.data[0], 0.11875, rtol=1e-2)
+    assert_allclose(value.data[0], 0.08275, rtol=1e-2)
+
+    value = psf_map.containment_radius_map(energy=1 * u.TeV, fraction=0.95)
+    assert_allclose(value.data[0], 0.16075, rtol=1e-2)
 
     kern_geom = WcsGeom.create(binsz=0.02, width=5.0, axes=[energy_axis])
     psfkernel = psf_map.get_psf_kernel(

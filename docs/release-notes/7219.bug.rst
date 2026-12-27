@@ -1,0 +1,1 @@
+Fix `~gammapy.irf.psf.map.RecoPSFMap.containment_radius_map` where the ``fraction`` argument was ignored and the method always returned the 68% containment radius.

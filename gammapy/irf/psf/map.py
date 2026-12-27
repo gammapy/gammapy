@@ -718,7 +718,7 @@ class RecoPSFMap(PSFMap):
         containment_radius_map : `~gammapy.maps.Map`
             Containment radius map.
         """
-        return super().containment_radius_map(energy, fraction=0.68)
+        return super().containment_radius_map(energy, fraction=fraction)
 
     def plot_psf_vs_rad(self, ax=None, energy=[0.1, 1, 10] * u.TeV, **kwargs):
         """Plot PSF vs radius.
