@@ -1,0 +1,1 @@
+Fix `~gammapy.data.GTI.delete_interval` and the inverted `~gammapy.data.GTI.select_time` for intervals overlapping a GTI, and keep the GTI reference time.

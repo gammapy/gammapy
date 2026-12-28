@@ -24,7 +24,7 @@ from gammapy.utils.scripts import make_path
 from gammapy.utils.testing import Checker
 from gammapy.utils.time import time_ref_to_dict, time_relative_to_ref
 from .event_list import EventList, EventListChecker
-from .filters import ObservationFilter
+from .filters import ObservationFilter, _events_in_gti_mask
 from .gti import GTI
 from .metadata import ObservationMetaData
 from .pointing import FixedPointingInfo
@@ -179,8 +179,14 @@ class Observation:
 
     @property
     def events(self):
-        """Event list of the observation as an `~gammapy.data.EventList`."""
-        events = self.obs_filter.filter_events(self._events)
+        """Event list of the observation as an `~gammapy.data.EventList`.
+
+        If the GTI filtering is active (see
+        `~gammapy.data.Observation.set_gti_filter`), only the events lying within
+        the GTIs of the observation are returned.
+        """
+        gti = self.gti if self.obs_filter.apply_gti else None
+        events = self.obs_filter.filter_events(self._events, gti=gti)
         return events
 
     @events.setter
@@ -198,10 +204,69 @@ class Observation:
     @gti.setter
     def gti(self, value):
         if self.gti is not None and self.events is not None:
-            raise ValueError("GTI cannot be redefined if events is not None.")
+            raise ValueError(
+                "GTI cannot be redefined if events is not None. "
+                "Use `Observation.set_gti` instead."
+            )
         if not isinstance(value, GTI):
-            raise TypeError(f"GTI must be an GTI instance, got: {type(value)}")
+            raise TypeError(f"GTI must be a GTI instance, got: {type(value)}")
         self._gti = value
+
+    def set_gti(self, gti):
+        """Replace the GTI of the observation and filter the events with it.
+
+        The filtering of the events by the GTI is activated (see
+        `~gammapy.data.Observation.set_gti_filter`), so that the events stay
+        consistent with the new GTI. A time selection already applied with
+        `~gammapy.data.Observation.select_time` also applies to the new GTI.
+        The observation is modified in place.
+
+        Parameters
+        ----------
+        gti : `~gammapy.data.GTI`
+            New good time intervals, e.g. obtained with
+            `~gammapy.data.GTI.delete_interval` to remove a bad time interval.
+
+        Examples
+        --------
+        >>> from astropy.time import Time
+        >>> from gammapy.data import DataStore
+        >>> data_store = DataStore.from_dir("$GAMMAPY_DATA/hess-dl3-dr1")
+        >>> obs = data_store.obs(23523)
+        >>> bad_interval = Time(["2004-12-04T22:15:00", "2004-12-04T22:20:00"])
+        >>> obs.set_gti(obs.gti.delete_interval(bad_interval))
+        >>> obs.apply_gti_filter
+        True
+        """
+        if not isinstance(gti, GTI):
+            raise TypeError(f"GTI must be a GTI instance, got: {type(gti)}")
+        self._gti = gti
+        self.set_gti_filter(True)
+
+    @property
+    def apply_gti_filter(self):
+        """Whether the events are filtered by the GTIs of the observation (bool).
+
+        Use `~gammapy.data.Observation.set_gti_filter` to change it.
+        """
+        return self.obs_filter.apply_gti
+
+    def set_gti_filter(self, apply=False):
+        """Activate or deactivate the filtering of the events by the GTIs.
+
+        When active, `~gammapy.data.Observation.events` only returns the events
+        lying within the GTI of the observation. The observation is modified in
+        place.
+
+        Parameters
+        ----------
+        apply : bool, optional
+            Whether to filter the events by the GTI. Default is False.
+        """
+        # Copy the filter so that observations sharing it are not modified
+        obs_filter = self.obs_filter.copy()
+        obs_filter.apply_gti = bool(apply)
+        self.obs_filter = obs_filter
 
     @staticmethod
     def _get_obs_info(
@@ -807,6 +872,20 @@ class Observations(collections.abc.MutableSequence):
                         new_obs_list.append(new_obs)
         return self.__class__(new_obs_list)
 
+    def set_gti_filter(self, apply=False):
+        """Activate or deactivate the filtering of the events by the GTI.
+
+        Calls `~gammapy.data.Observation.set_gti_filter` for each observation,
+        which is modified in place.
+
+        Parameters
+        ----------
+        apply : bool, optional
+            Whether to filter the events by the GTI. Default is False.
+        """
+        for obs in self:
+            obs.set_gti_filter(apply)
+
     def _ipython_key_completions_(self):
         return self.ids
 
@@ -868,6 +947,7 @@ class ObservationChecker(Checker):
         "aeff": "check_aeff",
         "edisp": "check_edisp",
         "psf": "check_psf",
+        "events_gti": "check_events_gti",
     }
 
     def __init__(self, observation):
@@ -887,7 +967,28 @@ class ObservationChecker(Checker):
 
         yield from EventListChecker(events).run()
 
-    # TODO: split this out into a GTIChecker
+    def check_events_gti(self):
+        """Check that all events of the data lie within the GTI."""
+        yield self._record(level="debug", msg="Starting events GTI check")
+
+        try:
+            # The unfiltered data, so that the check is independent of the filters
+            events = self.observation._events
+            gti = self.observation._gti
+        except Exception:
+            yield self._record(level="warning", msg="Loading events or GTI failed")
+            return
+
+        if events is None or gti is None:
+            return
+
+        n_outside = int(np.sum(~_events_in_gti_mask(events, gti)))
+        if n_outside > 0:
+            yield self._record(
+                level="warning",
+                msg=f"{n_outside} events lie outside the GTI",
+            )
+
     def check_gti(self):
         yield self._record(level="debug", msg="Starting gti check")
 
@@ -907,37 +1008,6 @@ class ObservationChecker(Checker):
 
         # TODO: Check that header keywords agree with table entries
         # TSTART, TSTOP, MJDREFI, MJDREFF
-
-        # Check that START and STOP times are consecutive
-        # times = np.ravel(self.table['START'], self.table['STOP'])
-        # # TODO: not sure this is correct ... add test with a multi-gti table from Fermi.
-        # if not np.all(np.diff(times) >= 0):
-        #     yield 'GTIs are not consecutive or sorted.'
-
-    # TODO: add reference times for all instruments and check for this
-    # Use TELESCOP header key to check which instrument it is.
-    def _check_times(self):
-        """Check if various times are consistent.
-
-        The headers and tables of the FITS EVENTS and GTI extension
-        contain various observation and event time information.
-        """
-        # http://fermi.gsfc.nasa.gov/ssc/data/analysis/documentation/Cicerone/Cicerone_Data/Time_in_ScienceTools.html
-        # https://cchesswiki.in2p3.fr/hess/working_groups/analysis_and_reconstruction_working_group/ar_active_tasks/hess_fits_data/hess_fits_data__references_and_checks
-        telescope_met_refs = {
-            "FERMI": Time("2001-01-01T00:00:00"),
-            "HESS": Time("2001-01-01T00:00:00"),
-        }
-
-        meta = self.dset.event_list.table.meta
-        telescope = meta["TELESCOP"]
-
-        if telescope in telescope_met_refs.keys():
-            dt = self.time_ref - telescope_met_refs[telescope]
-            if dt > self.accuracy["time"]:
-                yield self._record(
-                    level="error", msg="Reference time incorrect for telescope"
-                )
 
     def check_aeff(self):
         yield self._record(level="debug", msg="Starting aeff check")

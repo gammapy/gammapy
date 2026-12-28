@@ -4,9 +4,10 @@ import numpy as np
 from numpy.testing import assert_allclose
 import astropy.units as u
 from astropy.coordinates import Angle, SkyCoord
+from astropy.time import Time
 from regions import CircleSkyRegion
 from gammapy.data import DataStore
-from gammapy.datasets import SpectrumDataset
+from gammapy.datasets import Datasets, SpectrumDataset
 from gammapy.irf import FoVAlignment
 from gammapy.makers import (
     ReflectedRegionsBackgroundMaker,
@@ -14,6 +15,8 @@ from gammapy.makers import (
     SpectrumDatasetMaker,
 )
 from gammapy.maps import MapAxis, RegionGeom, WcsGeom
+from gammapy.modeling import Fit
+from gammapy.modeling.models import PowerLawSpectralModel, SkyModel
 from gammapy.utils.testing import assert_quantity_allclose, requires_data
 
 
@@ -176,6 +179,45 @@ def test_spectrum_dataset_maker_hess_dl3(spectrum_dataset_crab, observations_hes
     assert_allclose(
         datasets[1].edisp.edisp_map.data[:, :, 0, 0].sum(), e_reco.nbin * 2, rtol=1e-1
     )
+
+
+@requires_data()
+def test_spectrum_analysis_hess_dl3_gti_hole(
+    spectrum_dataset_crab, observations_hess_dl3, reflected_regions_bkg_maker
+):
+    """Remove a 10 min bad time interval from a Crab run and fit the spectrum."""
+    obs = observations_hess_dl3[0]
+    time_start = obs.gti.time_start[0]
+    bad_interval = Time([time_start + 300 * u.s, time_start + 900 * u.s])
+    obs.set_gti(obs.gti.delete_interval(bad_interval))
+
+    maker = SpectrumDatasetMaker(selection=["counts", "exposure", "edisp"])
+    datasets = Datasets()
+    for obs in observations_hess_dl3:
+        dataset = maker.run(spectrum_dataset_crab.copy(name=str(obs.obs_id)), obs)
+        datasets.append(reflected_regions_bkg_maker.run(dataset, obs))
+
+    # The run 23523 loses its events and live time within the bad interval,
+    # in the ON and the OFF regions (100 ON and 75 OFF counts without the hole)
+    assert_allclose(datasets[0].counts.data.sum(), 66)
+    assert_allclose(datasets[0].counts_off.data.sum(), 46)
+    assert_allclose(datasets[0].exposure.meta["livetime"].value, 1019.174786)
+
+    # The run 23526 is unchanged
+    assert_allclose(datasets[1].counts.data.sum(), 92)
+    assert_allclose(datasets[1].counts_off.data.sum(), 61)
+    assert_allclose(datasets[1].exposure.meta["livetime"].value, 1572.686749)
+
+    spectral_model = PowerLawSpectralModel(
+        index=2.5, amplitude="3e-11 cm-2 s-1 TeV-1", reference="1 TeV"
+    )
+    datasets.models = [SkyModel(spectral_model=spectral_model, name="crab")]
+    result = Fit().run(datasets)
+
+    # Without the hole: index = 2.775, amplitude = 2.761e-11 cm-2 s-1 TeV-1
+    assert result.success
+    assert_allclose(spectral_model.index.value, 2.818231, rtol=1e-3)
+    assert_allclose(spectral_model.amplitude.value, 2.851239e-11, rtol=1e-3)
 
 
 @requires_data()

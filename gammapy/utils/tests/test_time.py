@@ -1,4 +1,5 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
+import pytest
 from numpy.testing import assert_allclose
 from astropy.time import Time, TimeDelta
 import astropy.units as u
@@ -43,6 +44,9 @@ def test_time_ref_from_dict():
     assert time.format == "mjd"
     assert time.scale == "tt"
     assert_allclose(time.mjd, mjd)
+
+    with pytest.raises(KeyError, match="MJDREFI and MJDREFF are required"):
+        time_ref_from_dict(dict(MJDREFI=51910))
 
 
 def test_time_ref_to_dict():

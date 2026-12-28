@@ -41,6 +41,7 @@ release 1.
 """
 
 import astropy.units as u
+from astropy.time import Time
 
 # %matplotlib inline
 import matplotlib.pyplot as plt
@@ -80,6 +81,52 @@ obs = data_store.obs(23523)
 
 obs.events.select_offset([0, 2.5] * u.deg).peek()
 plt.show()
+
+######################################################################
+# Good time intervals
+# ~~~~~~~~~~~~~~~~~~~
+#
+# The good time intervals (GTI) of an observation define the time
+# intervals used for the analysis, e.g. to compute the live time.
+#
+
+print(obs.gti)
+
+######################################################################
+# The events of an observation are expected to lie within its GTI, but
+# nothing enforces it in the data. The ``events_gti`` check of the
+# observation counts the events lying outside the GTI:
+#
+
+# for record in obs.check(checks=["events_gti"]):
+#    print(record)
+
+######################################################################
+# By default, the events are not filtered by the GTI. The filtering can be
+# activated when the observations are loaded, with the ``apply_gti_filter``
+# option of `~gammapy.data.DataStore.obs` or
+# `~gammapy.data.DataStore.get_observations`, or afterwards with
+# `~gammapy.data.Observation.set_gti_filter`:
+#
+
+obs_filtered = data_store.obs(23523, apply_gti_filter=True)
+print(f"Number of events: {len(obs.events.table)}")
+print(f"Number of events within the GTI: {len(obs_filtered.events.table)}")
+
+######################################################################
+# A bad time interval, e.g. a cloud passing in the field of view, can be
+# removed from the GTI with `~gammapy.data.GTI.delete_interval`. The new GTI
+# is then set with `~gammapy.data.Observation.set_gti`, which also activates
+# the filtering of the events, so that the events stay consistent with the
+# GTI used in the analysis:
+#
+
+time_start = obs_filtered.gti.time_start[0]
+bad_interval = Time([time_start + 300 * u.s, time_start + 900 * u.s])
+obs_filtered.set_gti(obs_filtered.gti.delete_interval(bad_interval))
+
+print(obs_filtered.gti)
+print(f"Number of events after the removal: {len(obs_filtered.events.table)}")
 
 ######################################################################
 # Peek the effective area
