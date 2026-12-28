@@ -540,12 +540,32 @@ def test_observation_set_gti_shared_filter():
 def test_observation_set_gti_errors():
     obs = make_gti_test_observation()
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError, match="GTI must be a GTI instance"):
         obs.set_gti(obs.gti.table)
 
     # the setter still refuses to redefine the GTI
     with pytest.raises(ValueError, match="Use `Observation.set_gti` instead"):
         obs.gti = obs.gti
+
+
+def test_observation_gti_setter():
+    obs = make_gti_test_observation()
+    new_obs = Observation(obs_id=1)
+    with pytest.raises(TypeError, match="GTI must be a GTI instance"):
+        new_obs.gti = obs.gti.table
+    new_obs.gti = obs.gti
+    assert new_obs.gti is obs.gti
+
+
+def test_observation_check_events_gti_missing():
+    obs = make_gti_test_observation()
+    for obs_missing in [
+        Observation(obs_id=1, events=obs.events),
+        Observation(obs_id=1, gti=obs.gti),
+    ]:
+        records = list(obs_missing.check(checks=["events_gti"]))
+        assert len(records) == 1
+        assert records[0]["level"] == "debug"
 
 
 @requires_data()

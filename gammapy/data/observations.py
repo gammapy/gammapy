@@ -209,7 +209,7 @@ class Observation:
                 "Use `Observation.set_gti` instead."
             )
         if not isinstance(value, GTI):
-            raise TypeError(f"GTI must be an GTI instance, got: {type(value)}")
+            raise TypeError(f"GTI must be a GTI instance, got: {type(value)}")
         self._gti = value
 
     def set_gti(self, gti):
@@ -239,7 +239,7 @@ class Observation:
         True
         """
         if not isinstance(gti, GTI):
-            raise TypeError(f"GTI must be an GTI instance, got: {type(gti)}")
+            raise TypeError(f"GTI must be a GTI instance, got: {type(gti)}")
         self._gti = gti
         self.set_gti_filter(True)
 
