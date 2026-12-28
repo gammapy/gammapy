@@ -13,8 +13,25 @@ __all__ = [
 ]
 
 
+# Relative step of the finite-difference gradient of L-BFGS-B, applied to the
+# parameter factors. The scipy default (forward differences with an absolute
+# step of 1e-8) is too small for the numerical precision of a likelihood
+# computed on float32 maps: the gradient is then dominated by numerical noise
+# and the fit stops near its starting point (see #3050). Central differences
+# keep the gradient accurate with a larger step.
+LBFGSB_FINITE_DIFF_REL_STEP = 1e-3
+
+
 def optimize_scipy(parameters, function, store_trace=False, **kwargs):
     method = kwargs.pop("method", "Nelder-Mead")
+
+    if method.lower() == "l-bfgs-b" and "jac" not in kwargs:
+        kwargs["jac"] = "3-point"
+        options = dict(kwargs.get("options") or {})
+        if "eps" not in options:
+            options.setdefault("finite_diff_rel_step", LBFGSB_FINITE_DIFF_REL_STEP)
+        kwargs["options"] = options
+
     pars = [par.factor for par in parameters.free_parameters]
 
     bounds = []
@@ -30,6 +47,9 @@ def optimize_scipy(parameters, function, store_trace=False, **kwargs):
     )
 
     factors = result.x
+    # The last evaluation of the function may be a finite-difference step
+    # away from the solution: set the parameters to the solution.
+    parameters.set_parameter_factors(factors)
     info = {
         "success": result.success,
         "message": result.message,
