@@ -35,6 +35,14 @@ def test_gti_table_validation():
     with pytest.raises(TypeError):
         GTI._validate_table(bad_table)
 
+    # a zero-length interval is accepted
+    table = QTable([start, start], names=["START", "STOP"])
+    assert GTI._validate_table(table) == table
+
+    bad_table = QTable([stop, start], names=["START", "STOP"])
+    with pytest.raises(ValueError, match="1 interval\\(s\\) with STOP < START"):
+        GTI._validate_table(bad_table)
+
 
 def test_simple_gti():
     time_ref = Time("2010-01-01")

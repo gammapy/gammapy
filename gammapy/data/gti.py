@@ -100,6 +100,12 @@ class GTI:
             if not isinstance(table[name], Time):
                 raise TypeError(f"Column {name} is not a Time object.")
 
+        n_inverted = int(np.sum(table["STOP"] < table["START"]))
+        if n_inverted > 0:
+            raise ValueError(
+                f"GTI table has {n_inverted} interval(s) with STOP < START."
+            )
+
         return table
 
     def copy(self):
