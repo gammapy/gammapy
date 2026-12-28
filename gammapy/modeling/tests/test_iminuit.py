@@ -1,8 +1,14 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 import pytest
+import numpy as np
 from numpy.testing import assert_allclose
 from gammapy.modeling import Parameter
-from gammapy.modeling.iminuit import confidence_iminuit, optimize_iminuit
+from gammapy.modeling.iminuit import (
+    _get_message,
+    _get_success,
+    confidence_iminuit,
+    optimize_iminuit,
+)
 from gammapy.modeling.models import ModelBase, Models
 
 pytest.importorskip("iminuit")
@@ -51,6 +57,20 @@ def test_iminuit_basic():
     assert_allclose(minuit.values["par_000_x"], 2, rtol=1e-3)
     assert_allclose(minuit.values["par_001_y"], 3, rtol=1e-3)
     assert_allclose(minuit.values["par_002_z"], 4, rtol=1e-3)
+
+
+def test_iminuit_success_non_finite_value():
+    ds = MyDataset()
+    pars = ds.models.parameters
+    factors, info, minuit = optimize_iminuit(function=ds.fcn, parameters=pars)
+    assert info["success"]
+    assert info["message"] == "Optimization terminated successfully."
+
+    # a valid Migrad result with a non-finite parameter value is a failure
+    pars["x"].value = np.nan
+    success = _get_success(minuit, pars)
+    assert not success
+    assert _get_message(minuit, success).startswith("Optimization failed.")
 
 
 def test_iminuit_stepsize():

@@ -80,10 +80,11 @@ def optimize_iminuit(parameters, function, store_trace=False, **kwargs):
     minuit.migrad(**migrad_opts)
 
     factors = minuit.values
+    success = _get_success(minuit, parameters)
     info = {
-        "success": minuit.valid,
+        "success": success,
         "nfev": minuit.nfcn,
-        "message": _get_message(minuit, parameters),
+        "message": _get_message(minuit, success),
         "trace": minuit_func.trace,
     }
     optimizer = minuit
@@ -181,10 +182,13 @@ def contour_iminuit(parameters, function, x, y, numpoints, sigma, **kwargs):
     }
 
 
+def _get_success(m, parameters):
+    """Whether the Migrad result is valid and all parameter values are finite."""
+    return bool(m.valid and np.all(np.isfinite([par.value for par in parameters])))
+
+
 # This code is copied from https://github.com/scikit-hep/iminuit/blob/v2.21.0/src/iminuit/minimize.py#L124-L136
-def _get_message(m, parameters):
-    success = m.valid
-    success &= np.all(np.isfinite([par.value for par in parameters]))
+def _get_message(m, success):
     if success:
         message = "Optimization terminated successfully"
         if m.accurate:
