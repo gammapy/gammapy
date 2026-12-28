@@ -102,6 +102,13 @@ def time_ref_from_dict(meta, format="mjd", scale="tt"):
     """
     scale = meta.get("TIMESYS", scale).lower()
 
+    missing = [key for key in ["MJDREFI", "MJDREFF"] if key not in meta]
+    if missing:
+        raise KeyError(
+            f"Missing time reference keyword(s) {missing}: "
+            "MJDREFI and MJDREFF are required to define the reference time."
+        )
+
     # some files seem to have MJDREFF as string, not as float
     mjdrefi = float(meta["MJDREFI"])
     mjdreff = float(meta["MJDREFF"])

@@ -989,7 +989,6 @@ class ObservationChecker(Checker):
                 msg=f"{n_outside} events lie outside the GTI",
             )
 
-    # TODO: split this out into a GTIChecker
     def check_gti(self):
         yield self._record(level="debug", msg="Starting gti check")
 
@@ -1009,37 +1008,6 @@ class ObservationChecker(Checker):
 
         # TODO: Check that header keywords agree with table entries
         # TSTART, TSTOP, MJDREFI, MJDREFF
-
-        # Check that START and STOP times are consecutive
-        # times = np.ravel(self.table['START'], self.table['STOP'])
-        # # TODO: not sure this is correct ... add test with a multi-gti table from Fermi.
-        # if not np.all(np.diff(times) >= 0):
-        #     yield 'GTIs are not consecutive or sorted.'
-
-    # TODO: add reference times for all instruments and check for this
-    # Use TELESCOP header key to check which instrument it is.
-    def _check_times(self):
-        """Check if various times are consistent.
-
-        The headers and tables of the FITS EVENTS and GTI extension
-        contain various observation and event time information.
-        """
-        # http://fermi.gsfc.nasa.gov/ssc/data/analysis/documentation/Cicerone/Cicerone_Data/Time_in_ScienceTools.html
-        # https://cchesswiki.in2p3.fr/hess/working_groups/analysis_and_reconstruction_working_group/ar_active_tasks/hess_fits_data/hess_fits_data__references_and_checks
-        telescope_met_refs = {
-            "FERMI": Time("2001-01-01T00:00:00"),
-            "HESS": Time("2001-01-01T00:00:00"),
-        }
-
-        meta = self.dset.event_list.table.meta
-        telescope = meta["TELESCOP"]
-
-        if telescope in telescope_met_refs.keys():
-            dt = self.time_ref - telescope_met_refs[telescope]
-            if dt > self.accuracy["time"]:
-                yield self._record(
-                    level="error", msg="Reference time incorrect for telescope"
-                )
 
     def check_aeff(self):
         yield self._record(level="debug", msg="Starting aeff check")
