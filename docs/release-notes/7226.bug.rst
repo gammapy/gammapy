@@ -1,0 +1,1 @@
+Fix the ``sqrt_ts`` map of the ``TSMapEstimator`` with a ``downsampling_factor``, which had a gap of values around zero: the signed square root of TS is now interpolated when upsampling.
