@@ -1,0 +1,1 @@
+Fix the L-BFGS-B fits of the scipy backend, which could stop near their starting point for likelihoods computed on float32 maps: the gradient now uses central finite differences with a larger step.
