@@ -84,6 +84,27 @@ def test_scipy_limits(pars, method):
     assert_allclose(pars["y"].value, 301000, rtol=1e-3)
 
 
+class MyNoisyDataset(MyDataset):
+    """Likelihood with a numerical noise, as computed on float32 maps."""
+
+    def fcn(self):
+        factors = np.sum([p.factor for p in self.parameters])
+        noise = 1e-5 * np.sin(1e9 * factors)
+        return 4e5 + super().fcn() + noise
+
+
+def test_scipy_lbfgsb_numerical_noise(pars):
+    ds = MyNoisyDataset(pars)
+    factors, info, optimizer = optimize_scipy(
+        function=ds.fcn, parameters=pars, method="L-BFGS-B"
+    )
+
+    assert info["success"]
+    # with the scipy default step (eps=1e-8), the fit stops at x = 2.076
+    assert_allclose(pars["x"].value, 2, rtol=1e-3)
+    assert_allclose(pars["y"].value, 3e5, rtol=2e-3)
+
+
 def test_scipy_confidence(pars):
     ds = MyDataset(pars)
     factors, info, _ = optimize_scipy(function=ds.fcn, parameters=pars)
