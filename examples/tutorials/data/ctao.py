@@ -55,6 +55,7 @@ Setup
 import os
 from pathlib import Path
 from astropy import units as u
+from astropy.time import Time
 
 # %matplotlib inline
 import matplotlib.pyplot as plt
@@ -167,6 +168,43 @@ plt.show()
 print(observation.meta.obs_info.instrument)
 # target name
 print(observation.meta.target.name)
+
+######################################################################
+# Good time intervals
+# ~~~~~~~~~~~~~~~~~~~
+#
+# For CTAO, the events must be filtered with the good time intervals
+# (GTI) of the DL3 data. The filtering is not applied by default: it is
+# activated with the ``apply_gti_filter`` option when the observations are
+# loaded, or afterwards with `~gammapy.data.Observation.set_gti_filter`:
+#
+
+print(observation.gti)
+
+observation = data_store_south.obs(5000000013, apply_gti_filter=True)
+print(observation.apply_gti_filter)
+
+######################################################################
+# Optionally, the ``events_gti`` check of the observation tells whether
+# some events lie outside the GTI (uncomment to run it):
+#
+
+# for record in observation.check(checks=["events_gti"]):
+#    print(record)
+
+######################################################################
+# A user can also remove a time interval from the analysis, e.g. a period
+# of bad atmospheric conditions. The interval is removed from the GTI with
+# `~gammapy.data.GTI.delete_interval`, and the new GTI is set with
+# `~gammapy.data.Observation.set_gti`, which also filters the events:
+#
+
+time_start = observation.gti.time_start[0]
+user_interval = Time([time_start + 20 * u.min, time_start + 30 * u.min])
+observation.set_gti(observation.gti.delete_interval(user_interval))
+
+print(observation.gti)
+print(f"Number of events after the removal: {len(observation.events.table)}")
 
 
 ######################################################################
