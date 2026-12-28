@@ -109,7 +109,7 @@ plt.show()
 # method.
 #
 
-observations[0].peek(figsize=(25, 5))
+observations[0].peek()
 plt.show()
 
 ######################################################################

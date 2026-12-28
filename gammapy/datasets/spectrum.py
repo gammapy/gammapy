@@ -272,7 +272,7 @@ class PlotMixin:
             Size of the figure. Default is (16, 4).
 
         """
-        _, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=figsize)
+        fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=figsize)
 
         ax1.set_title("Counts")
         self.plot_counts(ax1)
@@ -287,6 +287,8 @@ class PlotMixin:
         if self.edisp is not None:
             kernel = self.edisp.get_edisp_kernel()
             kernel.plot_matrix(ax=ax3, add_cbar=True)
+
+        fig.tight_layout()
 
 
 class SpectrumDataset(PlotMixin, MapDataset):
