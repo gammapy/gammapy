@@ -1,0 +1,1 @@
+Add `~gammapy.data.Observation.set_gti` to replace the GTI of an observation and filter its events with it.
