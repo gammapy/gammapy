@@ -671,14 +671,27 @@ class TSMapEstimator(Estimator, parallel.ParallelMixin):
             results.append(result)
 
         maps = Maps()
+        upsample = self.downsampling_factor is not None and self.downsampling_factor > 1
 
         for name in self.selection_all:
             m = Map.from_stack(maps=[_[name] for _ in results], axis_name="energy")
+
+            if name == "ts" and upsample:
+                # sqrt(TS) is upsampled with the sign of the norm, so that it
+                # is interpolated across zero where the norm changes sign.
+                norm = Map.from_stack(
+                    maps=[_["norm"] for _ in results], axis_name="energy"
+                )
+                sqrt_ts = np.sqrt(np.clip(m.data, 0, None))
+                m.data = np.where(norm.data < 0, -sqrt_ts, sqrt_ts)
 
             order = 0 if name in ["niter", "success"] else 1
             m = m.upsample(
                 factor=self.downsampling_factor, preserve_counts=False, order=order
             )
+
+            if name == "ts" and upsample:
+                m.data = m.data**2
 
             maps[name] = m.crop(crop_width=pad_width)
 

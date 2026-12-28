@@ -400,6 +400,33 @@ def test_compute_ts_map_downsampled(input_dataset):
     assert np.isnan(result["ts"].data[0, 30, 40])
 
 
+@requires_data()
+def test_compute_ts_map_downsampled_sqrt_ts_across_zero(input_dataset):
+    """sqrt(TS) is interpolated across zero when upsampling (see #3706)."""
+    dataset = input_dataset.copy(name="background-only")
+    random_state = np.random.default_rng(0)
+    dataset.counts.data = random_state.poisson(dataset.background.data)
+
+    spatial_model = GaussianSpatialModel(sigma="0.11 deg")
+    spectral_model = PowerLawSpectralModel(index=2)
+    kernel_model = SkyModel(spatial_model=spatial_model, spectral_model=spectral_model)
+
+    ts_estimator = TSMapEstimator(
+        kernel_model=kernel_model,
+        downsampling_factor=4,
+        kernel_width="1 deg",
+        selection_optional=[],
+    )
+    result = ts_estimator.run(dataset)
+
+    sqrt_ts = result.sqrt_ts.data
+    sqrt_ts = sqrt_ts[np.isfinite(sqrt_ts)]
+    # for a normal distribution, 7.97% of the values are in [-0.1, 0.1]
+    # (about 1% with a sign-independent interpolation of TS)
+    assert_allclose(np.mean(np.abs(sqrt_ts) < 0.1), 0.08, atol=0.015)
+    assert_allclose(result.ts.data, result.sqrt_ts.data**2, rtol=1e-6)
+
+
 @pytest.mark.xfail
 def test_ts_map_stat_scan(fake_dataset):
     kernel_model = fake_dataset.models["source"]
@@ -589,7 +616,7 @@ def test_ts_map_with_model(fake_dataset):
         energy_edges=[200, 3500] * u.GeV,
     )
     maps = estimator.run(fake_dataset)
-    assert_allclose(maps["sqrt_ts"].data[:, 25, 25], -0.279392, atol=0.1)
+    assert_allclose(maps["sqrt_ts"].data[:, 25, 25], -0.007133, atol=1e-3)
     assert_allclose(maps["flux"].data[:, 25, 25], -2.015715e-13, atol=1e-12)
 
 
