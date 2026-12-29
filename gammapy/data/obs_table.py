@@ -1,10 +1,11 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 from collections import namedtuple
 import numpy as np
-from astropy.coordinates import Angle, SkyCoord
+import astropy.units as u
+from astropy.coordinates import CIRS, AltAz, Angle, SkyCoord, angular_separation
 from astropy.table import Table
 from astropy.units import Quantity, Unit
-from gammapy.utils.regions import SphericalCircleSkyRegion
+from gammapy.utils.fits import earth_location_from_dict
 from gammapy.utils.scripts import make_path
 from gammapy.utils.testing import Checker
 from gammapy.utils.time import time_ref_from_dict
@@ -12,6 +13,86 @@ from gammapy.utils.time import time_ref_from_dict
 import warnings
 
 __all__ = ["ObservationTable"]
+
+# Earth rotation period with respect to the celestial intermediate origin
+SIDEREAL_DAY = 86164.0989 * u.s
+
+
+def _check_columns(table, names, mode):
+    """Raise a clear error if columns needed for a sky selection are missing."""
+    missing = [name for name in names if name not in table.colnames]
+    if missing:
+        raise ValueError(
+            f"Cannot select {mode} observations around a sky position: the "
+            f"observation table has no column {missing}. Required columns for "
+            f"the {mode} mode: {names}."
+        )
+
+
+def _drift_metadata(table):
+    """Time reference and site of the observation table, with clear errors."""
+    try:
+        location = earth_location_from_dict(table.meta)
+        time_ref = time_ref_from_dict(table.meta)
+    except KeyError as error:
+        raise ValueError(
+            "Cannot select DRIFT observations around a sky position: the "
+            f"observation table header has no {error} keyword. Required keywords: "
+            "the site (GEOLON, GEOLAT, ALTITUDE) and the time reference "
+            "(MJDREFI, MJDREFF)."
+        ) from None
+    return location, time_ref
+
+
+def _min_separation_pointing(table, center):
+    """Separation between the center and the fixed sky pointing position."""
+    _check_columns(table, ["RA_PNT", "DEC_PNT"], mode="POINTING")
+    return table.pointing_radec.separation(center)
+
+
+def _min_separation_drift(table, center):
+    """Minimal separation between the center and a drift-scan pointing.
+
+    The pointing is fixed in the horizontal frame: in the celestial frame of
+    date (CIRS), it moves along a circle of constant declination, with a right
+    ascension increasing with the Earth rotation between ``TSTART`` and
+    ``TSTOP``. The minimal separation is computed on the arc of right ascension
+    covered, whatever its length. Its accuracy, about 0.01 deg, is limited by the
+    annual aberration and the nutation during the observation.
+    """
+    _check_columns(table, ["ALT_PNT", "AZ_PNT", "TSTART", "TSTOP"], mode="DRIFT")
+    location, time_ref = _drift_metadata(table)
+
+    time_start = time_ref + Quantity(table["TSTART"], "s")
+    duration = Quantity(table["TSTOP"] - table["TSTART"], "s")
+
+    frame = CIRS(obstime=time_start)
+    pointing = SkyCoord(
+        alt=Quantity(table["ALT_PNT"], "deg"),
+        az=Quantity(table["AZ_PNT"], "deg"),
+        frame=AltAz(obstime=time_start, location=location),
+    ).transform_to(frame)
+    center = center.transform_to(frame)
+
+    sweep = (duration / SIDEREAL_DAY).to_value("") * 360
+    # right ascension of the center, counted from the start of the arc
+    delta = (center.ra - pointing.ra).wrap_at("360d").deg
+
+    covered = (sweep >= 360) | (delta <= sweep)
+    delta_ra = np.where(covered, 0, np.minimum(delta - sweep, 360 - delta))
+    separation = angular_separation(
+        0 * u.deg, pointing.dec, delta_ra * u.deg, center.dec
+    )
+    return Angle(separation).to("deg")
+
+
+def _is_drift(table):
+    """Mask of the drift-scan observations, from the OBS_MODE column."""
+    if "OBS_MODE" not in table.colnames:
+        return np.zeros(len(table), dtype=bool)
+    return np.array(
+        [str(mode).strip().upper() == "DRIFT" for mode in table["OBS_MODE"]]
+    )
 
 
 class ObservationTable(Table):
@@ -229,8 +310,34 @@ class ObservationTable(Table):
     def select_sky_circle(self, center, radius, inverted=False):
         """Make an observation table, applying a cone selection.
 
-        Apply a selection based on the separation between the cone center
-        and the observation pointing stored in the table.
+        An observation is kept if the separation between the cone center and
+        the observation pointing direction is smaller than ``radius``:
+
+        - for observations pointing at a fixed sky position (default), the
+          separation with the pointing position ``RA_PNT``, ``DEC_PNT``;
+        - for drift-scan observations (``OBS_MODE`` equal to ``DRIFT``), e.g. with
+          HAWC, SWGO or KM3NeT, the pointing is fixed in the horizontal frame
+          (``ALT_PNT``, ``AZ_PNT``) and sweeps the sky with the Earth rotation.
+          The minimal separation reached between ``TSTART`` and ``TSTOP`` is
+          used, whatever the duration of the observation. It needs the site
+          (``GEOLON``, ``GEOLAT``, ``ALTITUDE``) and the time reference in the
+          table header. The good time intervals are not known from the table:
+          an observation is kept if the center was within the cone at any time
+          between ``TSTART`` and ``TSTOP``.
+
+        The value of ``radius`` depends on the instrument and on the analysis,
+        and is set by the user, the field of view being energy-dependent:
+
+        - point-like source: the radius of the useful field of view, e.g. about
+          2.5 deg for an IACT, a maximal zenith angle of about 45 deg for HAWC
+          or SWGO with a pointing at zenith, or 90 deg for KM3NeT up-going events
+          with a pointing at nadir;
+        - extended source, to keep the observations covering at least a part of
+          it: the radius of the field of view plus the radius of the source
+          (see the ``border`` option of
+          `~gammapy.data.ObservationTable.select_observations`);
+        - extended source, to keep the observations covering it entirely at some
+          time: the radius of the field of view minus the radius of the source.
 
         If the inverted flag is activated, the selection is applied to
         keep all elements outside the selected range.
@@ -240,8 +347,9 @@ class ObservationTable(Table):
         center : `~astropy.coordinates.SkyCoord`
             Cone center coordinate.
         radius : `~astropy.coordinates.Angle`
-            Cone opening angle. The maximal separation allowed between the center
-            and the observation pointing direction.
+            Cone opening angle: the maximal separation allowed between the center
+            and the observation pointing direction, with the same meaning for all
+            observing modes.
         inverted : bool, optional
             Invert selection: keep all entries outside the cone. Default is False.
 
@@ -250,8 +358,15 @@ class ObservationTable(Table):
         obs_table : `~gammapy.data.ObservationTable`
             Observation table after selection.
         """
-        region = SphericalCircleSkyRegion(center=center, radius=radius)
-        mask = region.contains(self.pointing_radec)
+        drift = _is_drift(self)
+        separation = Angle(np.zeros(len(self)), "deg")
+
+        if np.any(~drift):
+            separation[~drift] = _min_separation_pointing(self[~drift], center)
+        if np.any(drift):
+            separation[drift] = _min_separation_drift(self[drift], center)
+
+        mask = separation < Angle(radius)
         if inverted:
             mask = np.invert(mask)
         return self[mask]
