@@ -20,9 +20,20 @@ class ObservationFilter:
         An event filter dictionary needs two keys:
 
         - **type** : str, one of the keys in `~gammapy.data.ObservationFilter.EVENT_FILTER_TYPES`
-        - **opts** : dict, it is passed on to the method of the `~gammapy.data.EventListBase`
-          class that corresponds to the filter type
-          (see `~gammapy.data.ObservationFilter.EVENT_FILTER_TYPES`)
+        - **opts** : dict, passed on to the method of `~gammapy.data.EventList`
+          that corresponds to the filter type:
+
+          - ``"sky_region"``: `~gammapy.data.EventList.select_region`, with ``regions``
+            (and optionally ``wcs``);
+          - ``"custom"``: `~gammapy.data.EventList.select_parameter`, with ``parameter``
+            (column name), ``values`` and ``is_range``. By default (``is_range=True``),
+            ``values=(min, max)`` keeps the events with ``min <= value < max``. With
+            ``is_range=False``, ``values`` is a list and the events whose value is
+            equal to one of them are kept, e.g. a list of telescope IDs.
+
+        A ``"PHASE"`` filter must select a phase range, ``values=(min, max)`` with
+        ``is_range=True``: the livetime is then multiplied by the fraction of the
+        phases kept (see ``livetime_fraction``).
 
         The filtered event list will be an intersection of all filters. A union
         of filters is not supported yet. Default is None.
@@ -79,12 +90,12 @@ class ObservationFilter:
 
         Parameters
         ----------
-        events : `~gammapy.data.EventListBase`
+        events : `~gammapy.data.EventList`
             Event list to which the filters will be applied.
 
         Returns
         -------
-        filtered_events : `~gammapy.data.EventListBase`
+        filtered_events : `~gammapy.data.EventList`
             The filtered event list.
         """
         filtered_events = self._filter_by_time(events)
