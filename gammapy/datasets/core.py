@@ -5,6 +5,7 @@ import copy
 import html
 import logging
 import numpy as np
+import yaml
 from astropy import units as u
 from astropy.table import Table, vstack
 from gammapy.data import GTI
@@ -456,7 +457,18 @@ class Datasets(collections.abc.MutableSequence):
         from . import DATASET_REGISTRY
 
         filename = make_path(filename)
-        data_list = read_yaml(filename, checksum=checksum)
+        message = (
+            f"{filename} is not a datasets YAML file. `Datasets.read` reads the YAML "
+            "file written by `Datasets.write`. To read a single dataset FITS file, "
+            "use the `read` method of its class, e.g. `MapDataset.read`."
+        )
+        try:
+            data_list = read_yaml(filename, checksum=checksum)
+        except (UnicodeDecodeError, yaml.YAMLError, AttributeError) as error:
+            raise ValueError(message) from error
+
+        if "datasets" not in data_list:
+            raise ValueError(message)
 
         datasets = []
         for data in data_list["datasets"]:
