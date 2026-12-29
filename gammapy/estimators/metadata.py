@@ -2,6 +2,7 @@
 import logging
 from enum import Enum
 from typing import ClassVar, Literal, Optional
+from scipy import stats
 from gammapy.utils.metadata import (
     METADATA_FITS_KEYS,
     CreatorMetaData,
@@ -12,12 +13,33 @@ from gammapy.utils.metadata import (
 __all__ = ["FluxMetaData"]
 
 
+def _n_sigma_ul_to_ul_conf(n_sigma_ul):
+    """Convert ``n_sigma_ul`` to the GADF ``UL_CONF`` keyword.
+
+    The GADF defines an upper limit as a one-sided confidence interval, so
+    ``UL_CONF`` is a one-sided confidence level, e.g. 0.95 for ``n_sigma_ul=1.645``.
+    """
+    return float(round(stats.norm.cdf(n_sigma_ul), 7))
+
+
+def _ul_conf_to_n_sigma_ul(ul_conf):
+    """Convert the GADF one-sided ``UL_CONF`` keyword to ``n_sigma_ul``."""
+    return float(round(stats.norm.ppf(ul_conf), 3))
+
+
 FLUX_METADATA_FITS_KEYS = {
     "flux": {
         "sed_type": "SED_TYPE",
         "sed_type_init": "SEDTYPEI",
         "n_sigma": "N_SIGMA",
-        "n_sigma_ul": "NSIGMAUL",
+        "n_sigma_ul": {
+            "input": lambda header: (
+                _ul_conf_to_n_sigma_ul(header["UL_CONF"])
+                if header.get("UL_CONF") is not None
+                else None
+            ),
+            "output": lambda value: {"UL_CONF": _n_sigma_ul_to_ul_conf(value)},
+        },
         "sqrt_ts_threshold_ul": "STSTHUL",
         "n_sigma_sensitivity": "NSIGMSEN",
     },

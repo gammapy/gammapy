@@ -2,7 +2,6 @@
 import logging
 from copy import deepcopy
 import numpy as np
-from scipy import stats
 from scipy.interpolate import interp1d
 from scipy.optimize import minimize
 from astropy.io import fits
@@ -22,6 +21,7 @@ from gammapy.utils.scripts import make_path
 from gammapy.utils.table import table_standardise_units_copy
 from gammapy.utils.time import time_ref_to_dict
 from ..map.core import DEFAULT_UNIT, FluxMaps
+from ..metadata import _n_sigma_ul_to_ul_conf, _ul_conf_to_n_sigma_ul
 
 __all__ = ["FluxPoints"]
 
@@ -433,8 +433,7 @@ class FluxPoints(FluxMaps):
         meta.update(table.meta)
         conf_ul = table.meta.get("UL_CONF")
         if conf_ul:
-            n_sigma_ul = np.round(stats.norm.isf(0.5 * (1 - conf_ul)), 1)
-            meta["n_sigma_ul"] = n_sigma_ul
+            meta["n_sigma_ul"] = _ul_conf_to_n_sigma_ul(conf_ul)
         meta["sed_type_init"] = table.meta.get("SED_TYPE")
         return meta
 
@@ -532,9 +531,7 @@ class FluxPoints(FluxMaps):
                 table.remove_columns(["e_min", "e_max"])
 
             if self.n_sigma_ul:
-                table.meta["UL_CONF"] = np.round(
-                    1 - 2 * stats.norm.sf(self.n_sigma_ul), 7
-                )
+                table.meta["UL_CONF"] = _n_sigma_ul_to_ul_conf(self.n_sigma_ul)
 
             if sed_type == "likelihood":
                 table["ref_dnde"] = self.dnde_ref[idx].to(DEFAULT_UNIT["dnde"])
@@ -581,6 +578,9 @@ class FluxPoints(FluxMaps):
             ref_time = Time(0.0, format="mjd", scale=time_axis.reference_time.scale)
             table.meta.update(time_ref_to_dict(ref_time, scale=ref_time.scale))
             table.meta["TIMEUNIT"] = "d"
+
+            if self.n_sigma_ul:
+                table.meta["UL_CONF"] = _n_sigma_ul_to_ul_conf(self.n_sigma_ul)
 
         elif format == "binned-time-series":
             message = (

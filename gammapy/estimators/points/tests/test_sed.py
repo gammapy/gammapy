@@ -301,7 +301,7 @@ def test_run_pwl(fpe_pwl, tmpdir):
     assert_allclose(actual, [[660.5625], [421.5402], [34.3258]], rtol=1e-3)
 
     actual = table.meta["UL_CONF"]
-    assert_allclose(actual, 0.9544997)
+    assert_allclose(actual, 0.9772499)
 
     npred_excess_err = fp.npred_excess_err.data.squeeze()
     assert_allclose(npred_excess_err, [40.541334, 28.244024, 6.690005], rtol=1e-3)
