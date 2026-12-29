@@ -563,7 +563,10 @@ def test_observations_clustering(data_store):
 @requires_data()
 def test_filter_live_time_phase(data_store):
     observation = data_store.obs(20136)
-    phase_filter = {"type": "custom", "opts": dict(parameter="PHASE", band=(0.2, 0.8))}
+    phase_filter = {
+        "type": "custom",
+        "opts": dict(parameter="PHASE", values=(0.2, 0.8)),
+    }
 
     default_obs_live_time = observation.observation_live_time_duration
 

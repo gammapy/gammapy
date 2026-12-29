@@ -40,7 +40,7 @@ class ObservationFilter:
     >>> time_filter = Time(["2021-03-27T20:10:00", "2021-03-27T20:20:00"])
     >>> phase_filter = {
     ...     "type": "custom",
-    ...     "opts": dict(parameter="PHASE", band=(0.2, 0.8)),
+    ...     "opts": dict(parameter="PHASE", values=(0.2, 0.8)),
     ... }
     >>>
     >>> my_obs_filter = ObservationFilter(
@@ -67,7 +67,11 @@ class ObservationFilter:
 
     @property
     def livetime_fraction(self):
-        """Fraction of the livetime kept when applying the event_filters."""
+        """Fraction of the livetime kept when applying the event_filters.
+
+        It is the length of the intersection of the phase ranges of the "PHASE"
+        event filters, and 1 without such a filter.
+        """
         return self._check_filter_phase(self.event_filters)
 
     def filter_events(self, events):
@@ -122,11 +126,23 @@ class ObservationFilter:
 
     @staticmethod
     def _check_filter_phase(event_filter):
-        if not event_filter:
-            return 1
-        for f in event_filter:
-            if f.get("opts").get("parameter") == "PHASE":
-                band = f.get("opts").get("band")
-                return band[1] - band[0]
-            else:
-                return 1
+        # The event filters are applied one after the other: the kept phases
+        # are the intersection of the phase ranges.
+        phase_min, phase_max = 0, 1
+        for f in event_filter or []:
+            opts = f.get("opts", {})
+            if opts.get("parameter") != "PHASE":
+                continue
+            if "values" not in opts:
+                raise ValueError(
+                    "A PHASE event filter needs a 'values' option with the phase "
+                    f"range, got options {list(opts)}."
+                )
+            if not opts.get("is_range", True):
+                raise ValueError(
+                    "A PHASE event filter must select a phase range (is_range=True)."
+                )
+            values = opts["values"]
+            phase_min = max(phase_min, values[0])
+            phase_max = min(phase_max, values[1])
+        return max(phase_max - phase_min, 0)
