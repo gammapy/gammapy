@@ -79,3 +79,14 @@ def test_to_header(default):
     assert_allclose(hdr["RA_OBJ"], 329.7169166666666)
     assert_allclose(hdr["N_SIGMA"], 2.0)
     assert hdr["CREATOR"] == "gammapy test"
+
+
+def test_ul_conf_header():
+    # n_sigma_ul is stored in the GADF one-sided UL_CONF keyword
+    hdr = FluxMetaData(n_sigma_ul=1.645).to_header()
+    assert_allclose(hdr["UL_CONF"], 0.95, atol=1e-4)
+
+    meta = FluxMetaData.from_header({"UL_CONF": 0.9986501})
+    assert_allclose(meta.n_sigma_ul, 3)
+
+    assert FluxMetaData.from_header({}).n_sigma_ul is None

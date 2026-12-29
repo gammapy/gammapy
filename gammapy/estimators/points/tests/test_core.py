@@ -309,6 +309,19 @@ class TestFluxPoints:
 
 
 @requires_data()
+def test_ul_conf_one_sided(tmp_path):
+    # UL_CONF is a one-sided confidence level (GADF)
+    path = "$GAMMAPY_DATA/tests/spectrum/flux_points/flux_points.fits"
+    fp = FluxPoints.read(path)
+    assert_allclose(fp.n_sigma_ul, 1.645)
+
+    fp.write(tmp_path / "fp.fits")
+    table = Table.read(tmp_path / "fp.fits")
+    assert_allclose(table.meta["UL_CONF"], 0.95, atol=1e-4)
+    assert_allclose(FluxPoints.read(tmp_path / "fp.fits").n_sigma_ul, 1.645)
+
+
+@requires_data()
 def test_plot_format_yaxis():
     path = "$GAMMAPY_DATA/tests/spectrum/flux_points/flux_points.fits"
     fp = FluxPoints.read(path)

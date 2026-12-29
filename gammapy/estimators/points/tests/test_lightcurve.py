@@ -123,6 +123,17 @@ def test_lightcurve_read_write(tmp_path, lc, sed_type):
     assert_allclose(axis.time_mid.mjd, [55198, 55202.5])
 
 
+def test_lightcurve_ul_conf(tmp_path, lc):
+    table = lc.to_table(format="lightcurve")
+    table.meta["UL_CONF"] = 0.95
+    lc_ul = FluxPoints.from_table(table, format="lightcurve")
+    assert_allclose(lc_ul.n_sigma_ul, 1.645)
+
+    lc_ul.write(tmp_path / "lc.fits", format="lightcurve")
+    assert_allclose(Table.read(tmp_path / "lc.fits").meta["UL_CONF"], 0.95, atol=1e-4)
+    assert_allclose(FluxPoints.read(tmp_path / "lc.fits").n_sigma_ul, 1.645)
+
+
 def test_lightcurve_plot(lc, lc_2d):
     with mpl_plot_check():
         lc.plot()
