@@ -1,0 +1,1 @@
+Fix the ``PHASE`` event filter of ``ObservationFilter``: its phase range is given with the ``values`` option of ``EventList.select_parameter``, and the livetime fraction is now computed from it, as the intersection of all the ``PHASE`` filters.
