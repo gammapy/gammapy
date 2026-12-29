@@ -1,0 +1,1 @@
+Raise a clear error when a file is read with the wrong class: ``Datasets.read`` on a file that is not a datasets YAML file, and ``MapDataset.read`` or ``MapDatasetOnOff.read`` on a file without any dataset HDU, which used to return an empty dataset.
