@@ -2,11 +2,10 @@
 
 import numpy as np
 from scipy.stats import ncx2, chi2
-from scipy.optimize import brentq
 from gammapy.utils.deprecation import deprecated_renamed_argument
 from gammapy.utils.roots import find_roots
 
-__all__ = ["sigma_to_ts", "ts_to_sigma"]
+__all__ = ["aic", "aicc", "sigma_to_ts", "ts_to_sigma"]
 
 
 @deprecated_renamed_argument("n_sigma_asimov", None, "2.2")
@@ -160,3 +159,106 @@ def ts_to_sigma_sensitivity(ts, df=1):
 
     p_value = chi2.sf(q_med, df=df)
     return np.sqrt(chi2.isf(p_value, df=1))
+
+
+def aic(stat, n_parameters):
+    """Akaike Information Criterion (AIC).
+
+    The AIC [1]_ of a model fitted by maximum likelihood is:
+
+    .. math:: \\mathrm{AIC} = -2 \\ln \\hat{L} + 2 k
+
+    where :math:`k` is the number of free parameters. The fit statistics of
+    Gammapy (``cash``, ``wstat``, ``chi2``) are equal to :math:`-2 \\ln \\hat{L}`
+    up to a constant that depends only on the data, so the best-fit statistic
+    can be used in place of :math:`-2 \\ln \\hat{L}`: only differences of AIC
+    between models fitted on the same data are meaningful.
+
+    The AIC is a frequentist criterion: it is valid only for a maximum
+    likelihood fit without priors or penalties. See :ref:`stats_model_comparison`
+    for its use and limits.
+
+    Parameters
+    ----------
+    stat : float or `~numpy.ndarray`
+        Best-fit statistic value, without the priors and penalties.
+    n_parameters : int or `~numpy.ndarray`
+        Number of free parameters of the model.
+
+    Returns
+    -------
+    aic : float or `~numpy.ndarray`
+        Akaike Information Criterion.
+
+    References
+    ----------
+    .. [1] Akaike (1974), IEEE Transactions on Automatic Control, 19, 716.
+        doi:10.1109/TAC.1974.1100705.
+
+    Examples
+    --------
+    >>> from gammapy.stats import aic
+    >>> print(aic(stat=[25.3, 20.1], n_parameters=[2, 3]))
+    [29.3 26.1]
+    """
+    return np.asarray(stat) + 2 * np.asarray(n_parameters)
+
+
+def aicc(stat, n_parameters, n_data):
+    """Akaike Information Criterion corrected for small samples (AICc).
+
+    The AICc [1]_ [2]_ adds a correction to the AIC (see `~gammapy.stats.aic`):
+
+    .. math:: \\mathrm{AICc} = \\mathrm{AIC} + \\frac{2 k (k + 1)}{n - k - 1}
+
+    where :math:`k` is the number of free parameters and :math:`n` the number
+    of independent data points. The correction is exact for independent
+    Gaussian data and vanishes for large :math:`n`. It is intended for fits of
+    a few independent data points, such as a light curve fitted with a
+    `~gammapy.datasets.FluxPointsDataset`. Spectral flux points are not
+    independent: they are estimated with a common reference model and the
+    energy dispersion, so the AICc does not apply to them.
+
+    The AICc is a frequentist criterion: it is valid only for a maximum
+    likelihood fit without priors or penalties. See :ref:`stats_model_comparison`
+    for its use and limits.
+
+    Parameters
+    ----------
+    stat : float or `~numpy.ndarray`
+        Best-fit statistic value, without the priors and penalties.
+    n_parameters : int or `~numpy.ndarray`
+        Number of free parameters of the model.
+    n_data : int or `~numpy.ndarray`
+        Number of independent data points used in the fit.
+
+    Returns
+    -------
+    aicc : float or `~numpy.ndarray`
+        Corrected Akaike Information Criterion.
+
+    References
+    ----------
+    .. [1] Hurvich & Tsai (1989), Biometrika, 76, 297.
+        doi:10.1093/biomet/76.2.297.
+
+    .. [2] Liddle (2007), Monthly Notices of the Royal Astronomical Society,
+        377, L74. arXiv:astro-ph/0701113.
+
+    Examples
+    --------
+    >>> from gammapy.stats import aicc
+    >>> print(aicc(stat=[25.3, 20.1], n_parameters=[2, 3], n_data=10))
+    [31.01428571 30.1       ]
+    """
+    n_parameters = np.asarray(n_parameters)
+    n_data = np.asarray(n_data)
+
+    if np.any(n_data - n_parameters - 1 <= 0):
+        raise ValueError(
+            "The AICc needs more data points than free parameters plus one, "
+            f"got n_data={n_data} and n_parameters={n_parameters}."
+        )
+
+    correction = 2 * n_parameters * (n_parameters + 1) / (n_data - n_parameters - 1)
+    return aic(stat, n_parameters) + correction
