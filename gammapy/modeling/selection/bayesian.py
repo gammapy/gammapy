@@ -2,6 +2,7 @@
 import numpy as np
 from astropy.table import Table, vstack, Column
 from scipy.stats import gaussian_kde
+from gammapy.stats import aic
 from .inference_data import inference_data_from_sampler
 import logging
 
@@ -322,8 +323,14 @@ class InferenceResult:
 
     @property
     def aic(self):
-        """Akaike Information Criterion (AIC)."""
-        return -2 * self.sampler_results["maximum_likelihood"]["logl"] + 2 * self.dof
+        """Akaike Information Criterion (AIC) of the maximum likelihood sample.
+
+        It is the frequentist AIC (see `~gammapy.stats.aic`) of the likelihood
+        alone: it does not account for the priors. It is meaningful only if the
+        support of the priors contains the maximum likelihood, and it is an
+        upper bound of the AIC of the maximum likelihood fit.
+        """
+        return aic(stat=-2 * self.logl, n_parameters=self.dof)
 
     @property
     def elpd(self):
