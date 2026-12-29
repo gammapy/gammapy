@@ -1,15 +1,26 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 import pytest
 import numpy as np
+import astropy.units as u
+from numpy.testing import assert_allclose
 from astropy.coordinates import AltAz, Angle, SkyCoord
 from astropy.table import Table
 from astropy.time import Time, TimeDelta
 from astropy.units import Quantity
 from gammapy.data import observatory_locations
-from gammapy.data.obs_table import ObservationTable, ObservationTableChecker
+from gammapy.data.obs_table import (
+    ObservationTable,
+    ObservationTableChecker,
+    _min_separation_drift,
+)
 from gammapy.utils.random import get_random_state, sample_sphere
 from gammapy.utils.testing import requires_data
-from gammapy.utils.time import time_ref_from_dict, time_relative_to_ref
+from gammapy.utils.fits import earth_location_from_dict, earth_location_to_dict
+from gammapy.utils.time import (
+    time_ref_from_dict,
+    time_ref_to_dict,
+    time_relative_to_ref,
+)
 
 
 def make_test_observation_table(
@@ -364,3 +375,101 @@ def test_observationtable_init_with_data_deprecated():
     assert "OBS_ID" in obs_table.colnames
     assert obs_table.meta["TELESCOP"] == "CTAO"
     assert isinstance(obs_table, ObservationTable)
+
+
+def make_drift_table(rows):
+    """Drift-scan observation table at the HAWC site, rows (ALT, AZ, TSTART, TSTOP)."""
+    table = ObservationTable(rows=rows, names=["ALT_PNT", "AZ_PNT", "TSTART", "TSTOP"])
+    table["OBS_MODE"] = "DRIFT"
+    table.meta.update(time_ref_to_dict(Time("2024-01-01T00:00:00", scale="tt")))
+    table.meta.update(earth_location_to_dict(observatory_locations["hawc"]))
+    return table
+
+
+def sampled_min_separation(table, center):
+    """Minimal separation computed by sampling the pointing in time."""
+    location = earth_location_from_dict(table.meta)
+    separations = []
+    for row in table:
+        n_times = int((row["TSTOP"] - row["TSTART"]) / 60) + 1
+        times = table.time_ref + np.linspace(row["TSTART"], row["TSTOP"], n_times) * u.s
+        pointing = SkyCoord(
+            alt=np.full(len(times), row["ALT_PNT"]) * u.deg,
+            az=np.full(len(times), row["AZ_PNT"]) * u.deg,
+            frame=AltAz(obstime=times, location=location),
+        )
+        separations.append(pointing.icrs.separation(center).min().deg)
+    return np.array(separations)
+
+
+@pytest.mark.parametrize(
+    "center",
+    [
+        SkyCoord(83.63, 22.01, unit="deg"),
+        SkyCoord(200, -40, unit="deg"),
+        SkyCoord(300, 60, unit="deg"),
+    ],
+)
+def test_select_sky_circle_drift_separation(center):
+    # zenith pointing, an inclined pointing, and the nadir (e.g. KM3NeT), for
+    # durations shorter and longer than a sidereal day
+    rows = []
+    for alt, az in [(90, 0), (60, 180), (-90, 0)]:
+        for tstart, tstop in [(0, 3600), (18000, 61200), (10800, 118800)]:
+            rows.append((alt, az, tstart, tstop))
+    table = make_drift_table(rows)
+
+    separation = _min_separation_drift(table, center)
+
+    assert_allclose(separation.deg, sampled_min_separation(table, center), atol=0.02)
+
+
+def test_select_sky_circle_drift():
+    # 2 days at zenith: all right ascensions are covered
+    table = make_drift_table([(90, 0, 0, 172800), (90, 0, 0, 172800)])
+    table["OBS_ID"] = [1, 2]
+
+    crab = SkyCoord(83.63, 22.01, unit="deg")
+    selected = table.select_sky_circle(crab, radius=Angle(10, "deg"))
+    assert len(selected) == 2
+
+    south = SkyCoord(83.63, -40, unit="deg")
+    selected = table.select_sky_circle(south, radius=Angle(10, "deg"))
+    assert len(selected) == 0
+
+    selected = table.select_sky_circle(south, radius=Angle(10, "deg"), inverted=True)
+    assert len(selected) == 2
+
+
+def test_select_sky_circle_pointing_and_drift():
+    table = make_drift_table([(90, 0, 0, 172800), (70, 0, 0, 1800)])
+    table["OBS_MODE"] = ["DRIFT", "POINTING"]
+    table["RA_PNT"] = [np.nan, 83.63]
+    table["DEC_PNT"] = [np.nan, 22.51]
+
+    crab = SkyCoord(83.63, 22.01, unit="deg")
+    selected = table.select_sky_circle(crab, radius=Angle(1, "deg"))
+    assert_allclose(selected["DEC_PNT"], [22.51])
+
+    selected = table.select_sky_circle(crab, radius=Angle(5, "deg"))
+    assert len(selected) == 2
+
+
+def test_select_sky_circle_missing_data():
+    crab = SkyCoord(83.63, 22.01, unit="deg")
+
+    # e.g. the HAWC observation index tables of GAMMAPY_DATA
+    table = ObservationTable(
+        rows=[(1, "DRIFT", 90, 0)], names=["OBS_ID", "OBS_MODE", "ALT_PNT", "AZ_PNT"]
+    )
+    with pytest.raises(ValueError, match=r"no column \['TSTART', 'TSTOP'\]"):
+        table.select_sky_circle(crab, radius=Angle(10, "deg"))
+
+    table = make_drift_table([(90, 0, 0, 3600)])
+    del table.meta["GEOLON"]
+    with pytest.raises(ValueError, match="header has no 'GEOLON' keyword"):
+        table.select_sky_circle(crab, radius=Angle(10, "deg"))
+
+    table = ObservationTable(rows=[(1, 70, 0)], names=["OBS_ID", "ALT_PNT", "AZ_PNT"])
+    with pytest.raises(ValueError, match="POINTING observations"):
+        table.select_sky_circle(crab, radius=Angle(10, "deg"))

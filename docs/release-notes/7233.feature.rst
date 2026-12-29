@@ -1,0 +1,1 @@
+``ObservationTable.select_sky_circle`` now supports drift-scan observations (``OBS_MODE`` equal to ``DRIFT``, e.g. HAWC, SWGO, KM3NeT): an observation is selected if its pointing, fixed in the horizontal frame, came within the cone between ``TSTART`` and ``TSTOP``. A clear error is raised when the columns or header keywords needed for the selection are missing.
