@@ -26,7 +26,7 @@ from .variability import (
     discrete_correlation,
     structure_function,
 )
-from .utils import sigma_to_ts, ts_to_sigma
+from .utils import aic, aicc, sigma_to_ts, ts_to_sigma
 
 FIT_STATISTICS_REGISTRY = {
     "cash": CashFitStatistic,
@@ -38,6 +38,8 @@ FIT_STATISTICS_REGISTRY = {
 }
 
 __all__ = [
+    "aic",
+    "aicc",
     "cash",
     "CashCountsStatistic",
     "Chi2FitStatistic",

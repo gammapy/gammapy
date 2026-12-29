@@ -109,7 +109,7 @@ print(dataset_onoff.models)
 # ----------------------------------------------------
 # In such a case, it can still be useful to be able to constrain
 # the allowed range of the non-significant parameter (e.g.: to rule
-# out parameter values, to compare from theoretical predications, etc.).
+# out parameter values, to compare from theoretical predictions, etc.).
 #
 # First, we reset the alternative model on the dataset:
 
@@ -118,14 +118,17 @@ parameter = dataset_onoff.models.parameters["beta"]
 
 ######################################################################
 # We can then compute the asymmetric errors and upper limits on the parameter
-# of interest. It is always useful to ensure that the fit the converged by looking at the
+# of interest. It is always useful to ensure that the fit has converged by looking at the
 # ``success`` and ``message`` keywords.
 
 res_1sig = fit.confidence(datasets=dataset_onoff, parameter=parameter, sigma=1)
 print(res_1sig)
 
 ######################################################################
-# We can directly use this to compute :math:`n\sigma` upper limits on the parameter:
+# We can directly use this to compute :math:`n\sigma` lower and upper limits on the parameter.
+# Note that ``sigma=2`` gives the bounds of a two-sided interval at 95.4% confidence level,
+# i.e. each bound is a one-sided limit at 97.7%. For a one-sided limit at 95%, use
+# ``sigma=1.645``. See also :ref:`stats_upper_limits`.
 
 res_2sig = fit.confidence(datasets=dataset_onoff, parameter=parameter, sigma=2)
 ll_2sigma = parameter.value - res_2sig["errn"]
@@ -170,7 +173,7 @@ ax.fill_betweenx(
     y=[-0.5, 25],
     alpha=0.3,
     color="pink",
-    label="1-sigma range",
+    label="2-sigma range",
 )
 ax.fill_betweenx(
     x1=parameter.value - res_1sig["errn"],
@@ -178,7 +181,7 @@ ax.fill_betweenx(
     y=[-0.5, 25],
     alpha=0.3,
     color="salmon",
-    label="2-sigma range",
+    label="1-sigma range",
 )
 ax.set_ylim(-0.5, 25)
 plt.legend()

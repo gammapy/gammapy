@@ -409,6 +409,12 @@ plt.show()
 # (Note: values falling in the gaps — such as 2 to 4 or 7 to 10 — represent
 # smooth transitions between these categories rather than hard cutoffs).
 #
+# The ``aic`` attribute of the result is computed from the likelihood alone,
+# at the maximum likelihood sample: it does not account for the priors.
+# For a frequentist analysis, i.e. a maximum likelihood fit without priors,
+# the AIC is computed with `~gammapy.stats.aic`, or `~gammapy.stats.aicc` for
+# a few data points such as flux points. See :ref:`stats_model_comparison`.
+#
 # ELPD: Expected Log-Predictive Density
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 #

@@ -1,0 +1,1 @@
+Add ``gammapy.stats.aic`` and ``gammapy.stats.aicc`` (AIC corrected for small samples, e.g. light curves) and a model comparison section in the statistics user guide, covering the frequentist (likelihood ratio test, AIC, AICc) and Bayesian approaches.

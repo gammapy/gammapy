@@ -131,6 +131,11 @@ plt.show()
 # when making quick look plots to search for the presence of new sources within a field - for example
 # in the case of alerts from Gravitational Wave detectors.
 #
+# These upper limits use the default ``n_sigma_ul=2`` (97.7% one-sided confidence level), and
+# their reference is the measured excess, even if it is negative. Pixels with a negative
+# fluctuation can therefore have very low, or even negative, upper limits. This is the
+# convention of all Gammapy estimators, see :ref:`stats_upper_limits`.
+#
 
 lima_maps.flux_ul.plot(add_cbar=True, cmap="Reds")
 plt.show()
@@ -481,7 +486,7 @@ plt.show()
 #   parameters ("nuisance parameters") are re-fitted to their best values.
 #
 # - **Bayesian upper credible limit.** This is a statement about the flux,
-#   given the data we actually observed and the prior we chose: "there is a 99.8%
+#   given the data we actually observed and the prior we chose: "there is a 95%
 #   probability that the flux lies below this value". It depends heavily on the
 #   choice of the prior. The nuisance parameters are integrated out.
 #   Every value contributes, weighted by its likelihood and its prior.
@@ -499,12 +504,17 @@ plt.show()
 #
 # To compute the integral upper limits between certain energies,
 # one can simply run the estimators, eg `~gammapy.estimators.FluxPointsEstimator`
-# with one bin in energy.
+# with one bin in energy. We use the same settings as for the differential upper
+# limits: a positive ``norm`` and a 95% confidence level.
 
 emin = energy_edges[0]
 emax = energy_edges[-1]
 fpe2 = FluxPointsEstimator(
-    selection_optional=["ul"], energy_edges=[emin, emax], source="source"
+    selection_optional=["ul"],
+    energy_edges=[emin, emax],
+    n_sigma_ul=1.645,
+    source="source",
+    norm=norm,
 )
 fp2 = fpe2.run(dataset)
 print(

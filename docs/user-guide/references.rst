@@ -197,11 +197,17 @@ referenced from the Gammapy docs.
 .. [Abdalla2018] `H.E.S.S. Collaboration (2018) <https://www.aanda.org/articles/aa/abs/2018/04/aa32098-17/aa32098-17.html>`_,
     "The H.E.S.S. Galactic plane survey"
 
+.. [Akaike1974] `Akaike (1974) <https://doi.org/10.1109/TAC.1974.1100705>`_,
+   "A new look at the statistical model identification"
+
 .. [Albert2007] `Albert et al. (2007) <https://ui.adsabs.harvard.edu/abs/2007NIMPA.583..494A>`_,
    "Unfolding of differential energy spectra in the MAGIC experiment",
 
 .. [Berge2007] `Berge et al. (2007) <https://ui.adsabs.harvard.edu/abs/2007A%26A...466.1219B>`_,
    "Background modelling in very-high-energy gamma-ray astronomy"
+
+.. [Burnham2002] `Burnham & Anderson (2002) <https://doi.org/10.1007/b97636>`_,
+   "Model Selection and Multimodel Inference: A Practical Information-Theoretic Approach"
 
 .. [Cash1979] `Cash (1979) <https://ui.adsabs.harvard.edu/abs/1979ApJ...228..939C>`_,
    "Parameter estimation in astronomy through application of the likelihood ratio"
@@ -210,11 +216,20 @@ referenced from the Gammapy docs.
    "Evaluation of three methods for calculating statistical significance when incorporating a
    systematic uncertainty into a test of the background-only hypothesis for a Poisson process"
 
+.. [Cowan2011] `Cowan et al. (2011) <https://ui.adsabs.harvard.edu/abs/2011EPJC...71.1554C>`_,
+   "Asymptotic formulae for likelihood-based tests of new physics"
+
 .. [Feldman1998] `Feldman & Cousins (1998) <https://ui.adsabs.harvard.edu/abs/1998PhRvD..57.3873F>`_,
    "Unified approach to the classical statistical analysis of small signals"
 
+.. [Hurvich1989] `Hurvich & Tsai (1989) <https://doi.org/10.1093/biomet/76.2.297>`_,
+   "Regression and time series model selection in small samples"
+
 .. [Lafferty1994] `Lafferty & Wyatt (1994) <https://ui.adsabs.harvard.edu/abs/1995NIMPA.355..541L>`_,
    "Where to stick your data points: The treatment of measurements within wide bins"
+
+.. [Liddle2007] `Liddle (2007) <https://arxiv.org/abs/astro-ph/0701113>`_,
+   "Information criteria for astrophysical model selection"
 
 .. [LiMa1983] `Li & Ma (1983) <https://ui.adsabs.harvard.edu/abs/1983ApJ...272..317L>`_,
    "Analysis methods for results in gamma-ray astronomy"
@@ -231,8 +246,17 @@ referenced from the Gammapy docs.
 .. [Piron2001] `Piron et al. (2001) <https://ui.adsabs.harvard.edu/abs/2001A%26A...374..895P>`_,
    "Temporal and spectral gamma-ray properties of Mkn 421 above 250 GeV from CAT observations between 1996 and 2000",
 
+.. [Protassov2002] `Protassov et al. (2002) <https://arxiv.org/abs/astro-ph/0201547>`_,
+   "Statistics, Handle with Care: Detecting Multiple Model Components with the Likelihood Ratio Test"
+
 .. [Rolke2005] `Rolke et al. (2005) <https://ui.adsabs.harvard.edu/abs/2005NIMPA.551..493R>`_,
    "Limits and confidence intervals in the presence of nuisance parameters",
 
 .. [Stewart2009] `Stewart (2009) <https://ui.adsabs.harvard.edu/abs/2009A%26A...495..989S>`_,
    "Maximum-likelihood detection of sources among Poissonian noise"
+
+.. [Trotta2008] `Trotta (2008) <https://arxiv.org/abs/0803.4089>`_,
+   "Bayes in the sky: Bayesian inference and model selection in cosmology"
+
+.. [Vehtari2017] `Vehtari et al. (2017) <https://arxiv.org/abs/1507.04544>`_,
+   "Practical Bayesian model evaluation using leave-one-out cross-validation and WAIC"

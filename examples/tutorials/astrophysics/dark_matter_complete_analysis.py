@@ -429,11 +429,13 @@ dataset.plot_residuals_spectral(
 # reporting a one-sided upper limit when TS indicates a clear detection
 # would hide the fact that a signal was found, while reporting a two-sided
 # interval when TS ≈ 0 would misleadingly suggest a measurement where
-# there is only background fluctuation (see e.g. `Feldman & Cousins,
-# 1998 <https://arxiv.org/abs/physics/9711021>`__; `Rolke et al.,
-# 2005 <https://arxiv.org/abs/physics/0403059>`__). A simple decision rule
-# based on the value of TS is typically used to choose between the two
-# regimes automatically.
+# there is only background fluctuation. A simple decision rule based on the
+# value of TS is often used to choose between the two regimes. Note however
+# that choosing after looking at the data ("flip-flopping") spoils the
+# coverage of the intervals: the unified approach of `Feldman & Cousins,
+# 1998 <https://arxiv.org/abs/physics/9711021>`__, extended to nuisance
+# parameters by `Rolke et al., 2005 <https://arxiv.org/abs/physics/0403059>`__,
+# was designed to avoid it. See also :ref:`stats_upper_limits`.
 #
 # While the 95% confidence level is the standard choice in indirect dark
 # matter searches (and the convention we adopt throughout this tutorial),
