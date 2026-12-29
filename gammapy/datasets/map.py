@@ -52,6 +52,16 @@ EVALUATION_MODE = "local"
 USE_NPRED_CACHE = True
 
 
+def _check_dataset_hdus(cls, hdu_names_found, hdu_names):
+    """Check that at least one dataset HDU is present, to catch wrong files."""
+    if not any(name in hdu_names_found for name in hdu_names):
+        raise ValueError(
+            f"No {cls.__name__} HDU found: expected at least one of {hdu_names}, "
+            f"got {list(hdu_names_found)}. Check that the file contains a "
+            f"{cls.__name__}."
+        )
+
+
 def create_map_dataset_geoms(
     geom,
     energy_axis_true=None,
@@ -489,6 +499,15 @@ class MapDataset(Dataset):
     """
 
     tag = "MapDataset"
+    _hdu_names = [
+        "COUNTS",
+        "EXPOSURE",
+        "BACKGROUND",
+        "EDISP",
+        "PSF",
+        "MASK_SAFE",
+        "MASK_FIT",
+    ]
     counts = LazyFitsData(cache=True)
     exposure = LazyFitsData(cache=True)
     edisp = LazyFitsData(cache=True)
@@ -1636,6 +1655,8 @@ class MapDataset(Dataset):
         dataset : `MapDataset`
             Map dataset.
         """
+        _check_dataset_hdus(cls, [hdu.name for hdu in hdulist], cls._hdu_names)
+
         name = make_name(name)
         kwargs = {"name": name}
         kwargs["meta"] = MapDatasetMetaData.from_header(hdulist["PRIMARY"].header)
@@ -1708,6 +1729,9 @@ class MapDataset(Dataset):
 
     @classmethod
     def _read_lazy(cls, name, filename, cache, format=format):
+        with fits.open(str(make_path(filename))) as hdulist:
+            _check_dataset_hdus(cls, [hdu.name for hdu in hdulist], cls._hdu_names)
+
         name = make_name(name)
         kwargs = {"name": name}
         try:
@@ -2645,6 +2669,17 @@ class MapDatasetOnOff(MapDataset):
     """
 
     tag = "MapDatasetOnOff"
+    _hdu_names = [
+        "COUNTS",
+        "COUNTS_OFF",
+        "ACCEPTANCE",
+        "ACCEPTANCE_OFF",
+        "EXPOSURE",
+        "EDISP",
+        "PSF",
+        "MASK_SAFE",
+        "MASK_FIT",
+    ]
 
     def __init__(
         self,
@@ -3134,6 +3169,8 @@ class MapDatasetOnOff(MapDataset):
         dataset : `MapDatasetOnOff`
             Map dataset.
         """
+        _check_dataset_hdus(cls, [hdu.name for hdu in hdulist], cls._hdu_names)
+
         kwargs = {}
         kwargs["name"] = name
 

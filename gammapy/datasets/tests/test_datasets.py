@@ -304,3 +304,19 @@ def test_is_all_same_geom_false(heterogenous_map_datasets):
 def test_dataset_stat_sum_deprecation(map_datasets):
     with pytest.warns(GammapyDeprecationWarning):
         map_datasets[0].stat_sum()
+
+
+@requires_data()
+@pytest.mark.parametrize(
+    "filename",
+    [
+        # a dataset FITS file
+        "$GAMMAPY_DATA/fermi-3fhl-crab/Fermi-LAT-3FHL_data_Fermi-LAT.fits",
+        "$GAMMAPY_DATA/cta-1dc-gc/cta-1dc-gc.fits.gz",
+        # a YAML file without datasets
+        "$GAMMAPY_DATA/fermi-3fhl-crab/Fermi-LAT-3FHL_models.yaml",
+    ],
+)
+def test_datasets_read_wrong_file(filename):
+    with pytest.raises(ValueError, match="is not a datasets YAML file"):
+        Datasets.read(filename, checksum=False)

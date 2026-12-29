@@ -2650,3 +2650,16 @@ def test_map_dataset_hpx_evaluation_with_model():
     assert hpxmap_dataset.evaluators["test"].contributes
 
     assert_allclose(hpxmap_dataset.npred().data[1, 0], 16.300328)
+
+
+@pytest.mark.parametrize(
+    "cls, lazy", [(MapDataset, False), (MapDataset, True), (MapDatasetOnOff, False)]
+)
+def test_map_dataset_read_wrong_file(tmp_path, cls, lazy):
+    # Reading a file that contains no dataset HDU, e.g. a Map, used to return an
+    # empty dataset
+    filename = tmp_path / "map.fits.gz"
+    Map.from_geom(WcsGeom.create(skydir=(0, 0))).write(filename)
+
+    with pytest.raises(ValueError, match=f"No {cls.__name__} HDU found"):
+        cls.read(filename, lazy=lazy)
