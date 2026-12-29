@@ -314,13 +314,30 @@ Please give feedback and suggest additions to this page!
     :name: dropdown-UL
 
     Sometimes, upper limit values may show as ``nan`` while running a `~gammapy.estimators.FluxPointsEstimator`
-    or a `~gammapy.estimators.LightCurveEstimator`. This likely arises because the min/max range of the `norm` parameter
-    attribute attached to the estimator is not well-chosen (the automatic default may not be valid for all use cases).
-    Setting these min/max to large values usually solves the problem (see the attributes of `norm`
-    `~gammapy.modeling.Parameter`). In some cases, you can also consider configuring the estimator with a different
-    `~gammapy.modeling.Fit` backend.
+    or a `~gammapy.estimators.LightCurveEstimator`. When the computation with `~gammapy.modeling.Fit.confidence`
+    fails, the upper limit is recomputed from the likelihood profile of the ``norm`` parameter. It is ``nan`` only
+    if this also fails, usually because the scan range of ``norm`` does not reach the upper limit. Widening it
+    with ``scan_min`` and ``scan_max``, or setting ``scan_values``, usually solves the problem (see the attributes
+    of the ``norm`` `~gammapy.modeling.Parameter`). In some cases, you can also consider configuring the estimator
+    with a different `~gammapy.modeling.Fit` backend.
 
     .. button-link:: ../tutorials/details/estimators.html#a-fully-configured-flux-points-estimatio
+       :color: primary
+       :shadow:
+
+       To the tutorial...
+
+.. dropdown:: Interpret negative or very low upper limits
+    :name: dropdown-negative-UL
+
+    Upper limits from the Gammapy estimators are computed from the best fit signal, even if it is negative.
+    After a negative fluctuation of the background, an upper limit can therefore be very low, or even negative,
+    e.g. in some pixels of a flux upper limit map. This is a statistical convention, which keeps the results
+    unbiased and combinable (light curves, stacking): see :ref:`stats_upper_limits`. For a single source, the
+    ``norm`` parameter can be restricted to positive values with ``norm.min = 0``. Quote the upper limits
+    together with the expected ones (sensitivity).
+
+    .. button-link:: ../tutorials/analysis-3d/non_detected_source.html
        :color: primary
        :shadow:
 

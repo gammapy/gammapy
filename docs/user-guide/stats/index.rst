@@ -605,6 +605,82 @@ how to use them and how to check the sensitivity of the conclusions to the prior
 The ``aic`` attribute of the result is the frequentist AIC of the likelihood alone, evaluated at
 the maximum likelihood sample: it does not account for the priors.
 
+.. _stats_upper_limits:
+
+Upper limits
+------------
+
+When a signal is not significant, one usually quotes an upper limit: the largest signal still
+compatible with the data at a given level. Gammapy provides two approaches, which answer
+different questions and do not have to give the same number.
+
+* **Frequentist (profile likelihood)**: the upper limit is the signal value at which the fit
+  statistic rises by ``n_sigma_ul**2`` above its minimum, on the high signal side, the other free
+  parameters being re-fitted (if ``reoptimize=True``) [Rolke2005]_. In the asymptotic regime
+  (Wilks' theorem) this gives a one-sided confidence level: ``n_sigma_ul=2`` (the default) gives
+  97.7%, and ``n_sigma_ul=1.645`` gives 95% [Cowan2011]_. The statement is about the procedure: it
+  covers the true value in this fraction of repeated experiments.
+* **Bayesian (credible limit)**: the upper limit is the quantile of the posterior distribution of
+  the signal at the same level, computed with `~gammapy.estimators.FluxCollectionEstimator` and a
+  `~gammapy.modeling.Sampler`. The statement is about the signal given the observed data, and it
+  depends on the prior: always quote it. With a prior restricted to positive values, the limit is
+  always positive.
+
+The comparison of both on the same data is shown in the
+:doc:`/tutorials/analysis-3d/non_detected_source` tutorial.
+
+Frequentist upper limits and negative fluctuations
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+All frequentist estimators follow the same convention: the reference is the maximum likelihood
+estimate of the signal, **even if it is negative**. This holds for
+`~gammapy.stats.CashCountsStatistic` and `~gammapy.stats.WStatCountsStatistic` (used by
+`~gammapy.estimators.ExcessMapEstimator`), for `~gammapy.estimators.TSMapEstimator`, and for
+the fit-based estimators such as `~gammapy.estimators.FluxPointsEstimator` and
+`~gammapy.estimators.LightCurveEstimator`, whose ``norm`` parameter has no lower bound by default
+(see the note on negative values in :ref:`estimators`).
+
+After a strong negative fluctuation of the background, the upper limit is therefore very low, and
+can even be negative. This is a statistical choice, not a bug:
+
+* unbounded estimates are unbiased and can be combined. Bounding each light curve bin or each
+  pixel at zero would bias averages, stacked results and fits of light curves upwards. For the
+  same reason, flux maps and light curves follow the same convention;
+* for a single source, the signal can be restricted to the physical region by setting
+  ``norm.min = 0``, as done in the :doc:`/tutorials/analysis-3d/non_detected_source` tutorial. The
+  upper limit is then always positive, and conservative after a negative fluctuation. Do not do
+  this for quantities that are later combined;
+* to combine results, use the likelihood profiles (``stat_scan``) rather than the upper limits or
+  the errors, e.g. with a `~gammapy.datasets.FluxPointsDataset` and ``stat_type="profile"``.
+
+A very low or negative upper limit means that the data fluctuated below the background, not that
+the source is strongly constrained. It should be quoted together with the expected upper limit
+(the sensitivity), e.g. the median and bands of the upper limits of background-only simulations,
+as shown in the :doc:`/tutorials/analysis-3d/non_detected_source` tutorial.
+
+Feldman & Cousins
+^^^^^^^^^^^^^^^^^
+
+The unified approach of [Feldman1998]_ is an exact Neyman construction, ordered by the
+likelihood ratio. It never gives empty intervals at the physical boundary, and it switches
+automatically from an upper limit to a two-sided interval, which avoids choosing between them
+after looking at the data ("flip-flopping", which spoils the coverage). It is not a general
+answer though:
+
+* its intervals are bounded by the physical region, so they cannot be combined (light curves,
+  stacking);
+* after a negative fluctuation it still gives an upper limit below the sensitivity;
+* with nuisance parameters, such as an estimated background, it requires approximate extensions,
+  e.g. [Rolke2005]_.
+
+Further reading
+^^^^^^^^^^^^^^^
+
+* :doc:`/tutorials/analysis-3d/non_detected_source`: upper limit maps, differential and integral
+  flux upper limits, expected limits and Bayesian credible limits;
+* :doc:`/tutorials/details/parameter_ul`: confidence intervals and upper limits on any model
+  parameter, from `~gammapy.modeling.Fit.confidence` and the likelihood profile.
+
 References
 ----------
 
@@ -620,3 +696,6 @@ These are references describing the available methods:
 * [Protassov2002]_,
 * [Trotta2008]_,
 * [Vehtari2017]_,
+* [Feldman1998]_,
+* [Rolke2005]_,
+* [Cowan2011]_,

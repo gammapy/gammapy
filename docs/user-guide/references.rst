@@ -216,6 +216,9 @@ referenced from the Gammapy docs.
    "Evaluation of three methods for calculating statistical significance when incorporating a
    systematic uncertainty into a test of the background-only hypothesis for a Poisson process"
 
+.. [Cowan2011] `Cowan et al. (2011) <https://ui.adsabs.harvard.edu/abs/2011EPJC...71.1554C>`_,
+   "Asymptotic formulae for likelihood-based tests of new physics"
+
 .. [Feldman1998] `Feldman & Cousins (1998) <https://ui.adsabs.harvard.edu/abs/1998PhRvD..57.3873F>`_,
    "Unified approach to the classical statistical analysis of small signals"
 
