@@ -392,11 +392,9 @@ def test_gti_read_empty_table(tmp_path, caplog):
 
 
 def test_gti_read_missing_hdu(tmp_path):
-    from gammapy.data.data_store import MissingRequiredHDU
-
     fits.HDUList([fits.PrimaryHDU()]).writeto(tmp_path / "no_gti.fits")
 
-    with pytest.raises(MissingRequiredHDU, match="GTI HDU 'GTI' is required"):
+    with pytest.raises(KeyError, match="GTI HDU 'GTI' not found"):
         GTI.read(tmp_path / "no_gti.fits")
 
 

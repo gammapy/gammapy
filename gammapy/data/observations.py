@@ -198,8 +198,16 @@ class Observation:
     @property
     def gti(self):
         """GTI of the observation as a `~gammapy.data.GTI`."""
-        gti = self.obs_filter.filter_gti(self._gti)
-        return gti
+        from .data_store import MissingRequiredHDU
+
+        gti = self._gti
+        hdu_location = self.__dict__.get("__gti_hdu")
+        if gti is None and hdu_location is not None:
+            raise MissingRequiredHDU(
+                f"The GTI HDU '{hdu_location.hdu_name}' of observation {self.obs_id} "
+                f"is required but was not found in {hdu_location.path()}."
+            )
+        return self.obs_filter.filter_gti(gti)
 
     @gti.setter
     def gti(self, value):
@@ -660,7 +668,14 @@ class Observation:
 
         events = EventList.read(event_file, checksum=checksum)
 
-        gti = GTI.read(event_file, checksum=checksum)
+        try:
+            gti = GTI.read(event_file, checksum=checksum)
+        except KeyError as error:
+            from .data_store import MissingRequiredHDU
+
+            raise MissingRequiredHDU(
+                f"The GTI HDU is required for an observation: {error.args[0]}"
+            ) from error
 
         irf_file = irf_file if irf_file is not None else event_file
         irf_dict = load_irf_dict_from_file(irf_file)

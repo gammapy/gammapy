@@ -24,6 +24,7 @@ from gammapy.irf import PSF3D, load_irf_dict_from_file
 from gammapy.utils.cluster import hierarchical_clustering
 from gammapy.utils.coordinates import FoVICRSFrame, FoVAltAzFrame
 from gammapy.utils.fits import HDULocation
+from gammapy.utils.scripts import make_path
 from gammapy.utils.testing import (
     assert_skycoord_allclose,
     assert_time_allclose,
@@ -901,10 +902,27 @@ def test_observation_gti_hdu_missing(tmp_path):
     )
     obs = Observation(obs_id=3, gti=location)
 
-    with pytest.raises(MissingRequiredHDU, match="GTI HDU 'GTI' is required"):
+    with pytest.raises(
+        MissingRequiredHDU, match="GTI HDU 'GTI' of observation 3 is required"
+    ):
         obs.gti
 
     # the missing GTI can be provided
     gti = GTI.create(start=[0] * u.s, stop=[100] * u.s)
     obs.gti = gti
     assert obs.tstart == gti.time_start[0]
+
+
+@requires_data()
+def test_observation_read_gti_hdu_missing(tmp_path):
+    from gammapy.data.data_store import MissingRequiredHDU
+
+    filename = make_path(
+        "$GAMMAPY_DATA/hess-dl3-dr1/data/hess_dl3_dr1_obs_id_020136.fits.gz"
+    )
+    with fits.open(filename) as hdulist:
+        del hdulist["GTI"]
+        hdulist.writeto(tmp_path / "no_gti.fits")
+
+    with pytest.raises(MissingRequiredHDU, match="GTI HDU is required"):
+        Observation.read(tmp_path / "no_gti.fits")

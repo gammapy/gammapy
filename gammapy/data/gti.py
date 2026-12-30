@@ -156,14 +156,10 @@ class GTI:
         checksum : bool
             If True checks both DATASUM and CHECKSUM cards in the file headers. Default is False.
         """
-        from .data_store import MissingRequiredHDU
-
         filename = make_path(filename)
         with fits.open(str(make_path(filename)), memmap=False) as hdulist:
             if hdu not in hdulist:
-                raise MissingRequiredHDU(
-                    f"The GTI HDU '{hdu}' is required but was not found in {filename}."
-                )
+                raise KeyError(f"GTI HDU '{hdu}' not found in {filename}.")
             gti_hdu = hdulist[hdu]
             if checksum:
                 if gti_hdu.verify_checksum() != 1:
