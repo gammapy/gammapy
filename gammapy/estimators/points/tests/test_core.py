@@ -12,7 +12,7 @@ from gammapy.estimators import FluxPoints
 from gammapy.estimators.map.core import DEFAULT_UNIT
 from gammapy.estimators.utils import get_rebinned_axis
 from gammapy.maps import MapAxis, RegionNDMap
-from gammapy.modeling.models import PowerLawSpectralModel, SpectralModel
+from gammapy.modeling.models import PowerLawSpectralModel, SkyModel, SpectralModel
 from gammapy.utils.scripts import make_path
 from gammapy.utils.testing import (
     assert_quantity_allclose,
@@ -557,3 +557,60 @@ def test_squash_fluxpoints():
     assert squash_fp2.geom.axes["energy"].nbin == 1
     assert len(fp2.stat.data) == 34
     assert len(squash_fp2.stat.data) == 1
+
+
+@requires_data()
+def test_stored_reference_fluxes(tmp_path, caplog):
+    # A single energy bin: integrating the template built from ref_dnde does not
+    # give back the stored reference fluxes (issue #7198)
+    filename = make_path(
+        "$GAMMAPY_DATA/estimators/pks2155_hess_lc/pks2155_hess_lc.fits"
+    )
+    table = Table.read(filename, hdu="FLUXPOINTS")
+    ref_flux = table["ref_flux"].quantity[:, 0]
+    ref_eflux = table["ref_eflux"].quantity[:, 0]
+
+    lc = FluxPoints.read(filename, format="lightcurve")
+    assert_quantity_allclose(lc.flux_ref.squeeze(), ref_flux)
+    assert_quantity_allclose(lc.eflux_ref.squeeze(), ref_eflux)
+    assert_quantity_allclose(
+        lc.flux.quantity.squeeze(), table["norm"].quantity[:, 0] * ref_flux
+    )
+
+    lc.write(tmp_path / "lc.fits", format="lightcurve")
+    lc_read = FluxPoints.read(tmp_path / "lc.fits", format="lightcurve")
+    assert_quantity_allclose(lc_read.flux_ref.squeeze(), ref_flux)
+
+    lc_sliced = lc.slice_by_idx({"time": slice(2, 4)})
+    assert_quantity_allclose(lc_sliced.flux_ref.squeeze(), ref_flux[2:4])
+
+    axis_new = get_rebinned_axis(
+        lc, method="fixed-bins", group_size=5, axis_name="time"
+    )
+    with caplog.at_level("WARNING"):
+        lc_resampled = lc.resample_axis(axis_new=axis_new)
+    assert "Stored reference fluxes" not in caplog.text
+    assert_quantity_allclose(lc_resampled.flux_ref.squeeze(), ref_flux[:7])
+
+    model = PowerLawSpectralModel(index=2.5)
+    lc_model = FluxPoints.read(filename, format="lightcurve", reference_model=model)
+    assert "ref_flux" not in lc_model.available_quantities
+    flux_model = model.integral(lc.energy_axis.edges[:-1], lc.energy_axis.edges[1:])
+    assert_quantity_allclose(lc_model.flux_ref.squeeze(), flux_model[0])
+
+    lc_copy = lc.copy(reference_model=SkyModel(model))
+    assert "ref_flux" not in lc_copy.available_quantities
+    assert_quantity_allclose(lc_copy.flux_ref.squeeze(), flux_model[0])
+
+
+@requires_data()
+def test_stored_reference_fluxes_energy_resampling(caplog):
+    fp = FluxPoints.read("$GAMMAPY_DATA/estimators/crab_hess_fp/crab_hess_fp.fits")
+    assert "ref_flux" in fp.available_quantities
+
+    axis_new = MapAxis.from_energy_edges(fp.energy_axis.edges[::2])
+    with caplog.at_level("WARNING"):
+        fp_resampled = fp.resample_axis(axis_new=axis_new)
+
+    assert "Stored reference fluxes ['ref_flux', 'ref_eflux']" in caplog.text
+    assert "ref_flux" not in fp_resampled.available_quantities

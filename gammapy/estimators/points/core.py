@@ -21,13 +21,48 @@ from gammapy.utils.interpolation import interpolate_profile
 from gammapy.utils.scripts import make_path
 from gammapy.utils.table import table_standardise_units_copy
 from gammapy.utils.time import time_ref_to_dict
-from ..map.core import DEFAULT_UNIT, FluxMaps
+from ..map.core import DEFAULT_UNIT, REFERENCE_FLUXES_STORED, FluxMaps
 
 __all__ = ["FluxPoints"]
 
 log = logging.getLogger(__name__)
 
 DEFAULT_LABEL_TEMPLATE = "{quantity} [{unit}]"
+
+
+def _check_stored_reference_fluxes(flux_point, axis):
+    """Drop the stored reference fluxes that cannot be kept when squashing along an axis.
+
+    They are kept only along a non-energy axis on which they are constant. Otherwise the
+    reference fluxes are computed from the reference model, with a warning.
+    """
+    names = [
+        name
+        for name in REFERENCE_FLUXES_STORED
+        if name in flux_point.available_quantities
+    ]
+
+    if not names:
+        return flux_point
+
+    if axis.name != "energy":
+        idx = flux_point.geom.axes.index_data(axis.name)
+        consistent = True
+        for name in names:
+            data = flux_point._data[name].data
+            first = np.take(data, [0], axis=idx)
+            consistent &= np.allclose(data, first, equal_nan=True)
+        if consistent:
+            return flux_point
+
+    log.warning(
+        f"Stored reference fluxes {names} cannot be combined along the "
+        f"'{axis.name}' axis: they are computed from the reference model instead."
+    )
+    flux_point = deepcopy(flux_point)
+    for name in names:
+        flux_point._data.pop(name)
+    return flux_point
 
 
 def squash_fluxpoints(flux_point, axis):
@@ -50,6 +85,7 @@ def squash_fluxpoints(flux_point, axis):
     combined_fp : `~gammapy.estimators.FluxPoints`
         New flux points object.
     """
+    flux_point = _check_stored_reference_fluxes(flux_point, axis)
     value_scan = flux_point.stat_scan.geom.axes["norm"].center
     stat_scan = np.sum(flux_point.stat_scan.data, axis=0).ravel()
     f = interp1d(value_scan, stat_scan, kind="quadratic", bounds_error=False)
@@ -101,6 +137,15 @@ def squash_fluxpoints(flux_point, axis):
     maps["success"] = Map.from_geom(
         geom=geom, data=np.reshape(minimizer.success, geom.data_shape), dtype=bool
     )
+
+    for name in REFERENCE_FLUXES_STORED:
+        if name in flux_point.available_quantities:
+            reference = flux_point._data[name]
+            idx = reference.geom.axes.index_data(axis.name)
+            data = np.take(reference.data, [0], axis=idx)
+            maps[name] = Map.from_geom(
+                geom, data=data.reshape(geom.data_shape), unit=reference.unit
+            )
 
     combined_fp = FluxPoints.from_maps(
         maps=maps,
@@ -241,7 +286,10 @@ class FluxPoints(FluxMaps):
             Format string. If None, the format is extracted from the input.
             Default is None.
         reference_model : `~gammapy.modeling.models.SpectralModel`, optional
-            Reference spectral model. Default is None.
+            Reference spectral model. If None and the SED type is "likelihood", the
+            stored "ref_flux" and "ref_eflux" columns are used as reference fluxes
+            and a template model built from "ref_dnde" is the reference model.
+            Default is None.
         checksum : bool, optional
             If True checks both DATASUM and CHECKSUM cards in the file headers. Default is False.
         table_format : str, optional
@@ -377,7 +425,10 @@ class FluxPoints(FluxMaps):
         format : {"gadf-sed", "lightcurve", "profile"}, optional
             Table format. If None, it is extracted from the table column content. Default is None.
         reference_model : `~gammapy.modeling.models.SpectralModel`, optional
-            Reference spectral model. Default is None.
+            Reference spectral model. If None and the SED type is "likelihood", the
+            stored "ref_flux" and "ref_eflux" columns are used as reference fluxes
+            and a template model built from "ref_dnde" is the reference model.
+            Default is None.
         gti : `GTI`, optional
             Good time intervals. Default is None.
 
@@ -401,6 +452,7 @@ class FluxPoints(FluxMaps):
         if sed_type is None:
             raise ValueError("Specifying the SED type is required")
 
+        stored_references = []
         if sed_type == "likelihood":
             table = cls._convert_loglike_columns(table)
             if reference_model is None:
@@ -408,11 +460,12 @@ class FluxPoints(FluxMaps):
                     energy=flat_if_equal(table["e_ref"].quantity),
                     values=flat_if_equal(table["ref_dnde"].quantity),
                 )
+                stored_references = REFERENCE_FLUXES_STORED
 
         maps = Maps()
         table.meta.setdefault("SED_TYPE", sed_type)
 
-        for name in cls.all_quantities(sed_type=sed_type):
+        for name in cls.all_quantities(sed_type=sed_type) + stored_references:
             if name in table.colnames:
                 maps[name] = RegionNDMap.from_table(
                     table=table, colname=name, format=format
@@ -925,12 +978,14 @@ class FluxPoints(FluxMaps):
         if not self.has_stat_profiles:
             raise ValueError("Stat profiles not present, rebinning is not possible")
 
+        flux_points = _check_stored_reference_fluxes(self, axis_new)
+
         fluxpoints = []
         for edge_min, edge_max in zip(axis_new.edges_min, axis_new.edges_max):
             if isinstance(axis_new, TimeMapAxis):
                 edge_min = edge_min + axis_new.reference_time
                 edge_max = edge_max + axis_new.reference_time
-            fp = self.slice_by_coord({axis_new.name: slice(edge_min, edge_max)})
+            fp = flux_points.slice_by_coord({axis_new.name: slice(edge_min, edge_max)})
             fp_new = squash_fluxpoints(fp, axis_new)
             fluxpoints.append(fp_new)
 
