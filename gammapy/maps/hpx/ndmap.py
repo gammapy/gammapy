@@ -1,12 +1,12 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 import logging
+from itertools import product
 import numpy as np
 import astropy.units as u
 from astropy.coordinates import SkyCoord
 from astropy.io import fits
 from regions import PointSkyRegion
 import matplotlib.pyplot as plt
-from gammapy.utils.compat import COPY_IF_NEEDED
 from gammapy.utils.units import unit_from_fits_image_hdu
 from ..coord import MapCoord
 from ..geom import pix_tuple_to_idx
@@ -771,25 +771,25 @@ class HpxNDMap(HpxMap):
 
         val = np.zeros(pix[0].shape[1:])
 
-        # Loop over function values at corners
-        for i in range(2 ** len(self.geom.axes)):
+        # Bracket the coordinate by plane centres in each axis' pixel space.
+        brackets = []
+        for ax in self.geom.axes:
+            coord = ax.coord_to_pix(coords[ax.name])
+            if ax.nbin == 1:
+                idx = np.zeros_like(coord, dtype=int)
+                brackets.append(((idx, 1.0),))
+            else:
+                lower = np.clip(np.floor(coord), 0, ax.nbin - 2)
+                idx = np.where(np.isfinite(lower), lower, 0).astype(int)
+                fraction = coord - idx
+                brackets.append(((idx, 1 - fraction), (idx + 1, fraction)))
+
+        for corner in product(*brackets):
             pix_i = []
             wt = np.ones(pix[0].shape[1:])[np.newaxis, ...]
-            for j, ax in enumerate(self.geom.axes):
-                idx = ax.coord_to_idx(coords[ax.name])
-                idx = np.clip(idx, 0, len(ax.center) - 2)
-
-                w = ax.center[idx + 1] - ax.center[idx]
-                c = u.Quantity(
-                    coords[ax.name], ax.center.unit, copy=COPY_IF_NEEDED
-                ).value
-
-                if i & (1 << j):
-                    wt *= (c - ax.center[idx].value) / w.value
-                    pix_i += [idx + 1]
-                else:
-                    wt *= 1.0 - (c - ax.center[idx].value) / w.value
-                    pix_i += [idx]
+            for idx, weight in corner:
+                wt *= weight
+                pix_i.append(idx)
 
             if not self.geom.is_regular:
                 pix, wts = self.geom.interp_weights(coords, idxs=pix_i)

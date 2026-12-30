@@ -1,0 +1,1 @@
+Fix jumps at energy bin edges in `~gammapy.maps.HpxNDMap.interp_by_coord` by interpolating between neighbouring plane centres on the axis scale.
