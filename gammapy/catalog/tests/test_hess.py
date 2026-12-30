@@ -128,6 +128,11 @@ class TestSourceCatalogObjectHGPS:
         assert_allclose(energy_range.value, [0.21544346, 61.89658356])
 
     @staticmethod
+    def test_energy_range_missing_bounds(cat):
+        assert_quantity_allclose(cat["HESS J1745-290"].energy_range, [0.2, 50] * u.TeV)
+        assert_quantity_allclose(cat["HESS J1718-374"].energy_range, [0.22, 50] * u.TeV)
+
+    @staticmethod
     def test_spectral_model_pl(cat):
         source = cat["HESS J1843-033"]
 
