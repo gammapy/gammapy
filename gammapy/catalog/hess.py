@@ -415,16 +415,20 @@ class SourceCatalogObjectHGPS(SourceCatalogObject):
 
     @property
     def energy_range(self):
-        """Spectral model energy range as a `~astropy.units.Quantity` with length 2."""
+        """Spectral model energy range as a `~astropy.units.Quantity` with length 2.
+
+        Missing lower and upper bounds default to 0.2 and 50 TeV, respectively.
+        """
         energy_min, energy_max = (
             self.data["Energy_Range_Spec_Min"],
             self.data["Energy_Range_Spec_Max"],
         )
 
-        if np.isnan(energy_min):
+        # A masked FITS value can become zero in the conversion to a quantity.
+        if np.isnan(energy_min) or energy_min.value == 0:
             energy_min = u.Quantity(0.2, "TeV")
 
-        if np.isnan(energy_max):
+        if np.isnan(energy_max) or energy_max.value == 0:
             energy_max = u.Quantity(50, "TeV")
 
         return u.Quantity([energy_min, energy_max], "TeV")
