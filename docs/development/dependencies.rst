@@ -51,3 +51,4 @@ SED modeling).
 * healpy_ for `HEALPIX`_ data handling
 * Sherpa_ for modeling and fitting
 * naima_ for SED modeling
+* pyvo_ for querying IVOA TAP services (``gammapy.data.ivoa``)

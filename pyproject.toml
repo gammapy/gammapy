@@ -68,6 +68,7 @@ extra = [
     "healpy; platform_system != 'Windows'",
     "ipywidgets",
     "numba",
+    "pyvo",
 ]
 
 all = ["gammapy[extra, bayesian, distributed, asdf]"]

@@ -53,6 +53,7 @@ dependencies:
   - nautilus-sampler
   - asdf
   - asdf-astropy
+  - pyvo
   # dev dependencies
   - codespell
   - jinja2
