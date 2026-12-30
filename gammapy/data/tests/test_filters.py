@@ -104,29 +104,64 @@ def test_filter_gti(observation):
     assert_time_allclose(filtered_gti.time_stop, time_filter[1])
 
 
+PHASE_FILTER = {"type": "custom", "opts": dict(parameter="PHASE", values=(0.2, 0.8))}
+ENERGY_FILTER = {
+    "type": "custom",
+    "opts": dict(parameter="ENERGY", values=(0.1, 1) * u.TeV),
+}
+
+
 @pytest.mark.parametrize(
     "pars",
     [
+        {"p_in": [PHASE_FILTER], "p_out": 0.6},
+        {"p_in": [ENERGY_FILTER], "p_out": 1},
+        {"p_in": [], "p_out": 1},
+        # the phase filter is not the first one
+        {"p_in": [ENERGY_FILTER, PHASE_FILTER], "p_out": 0.6},
+        # successive phase filters: intersection of the phase ranges
         {
             "p_in": [
-                {"type": "custom", "opts": dict(parameter="PHASE", band=(0.2, 0.8))}
+                PHASE_FILTER,
+                {"type": "custom", "opts": dict(parameter="PHASE", values=(0.5, 1))},
             ],
-            "p_out": 0.6,
+            "p_out": 0.3,
         },
         {
             "p_in": [
-                {
-                    "type": "custom",
-                    "opts": dict(parameter="ENERGY", band=(0.1, 1) * u.TeV),
-                }
+                PHASE_FILTER,
+                {"type": "custom", "opts": dict(parameter="PHASE", values=(0.9, 1))},
             ],
-            "p_out": 1,
-        },
-        {
-            "p_in": [],
-            "p_out": 1,
+            "p_out": 0,
         },
     ],
 )
 def test_check_filter_phase(pars):
     assert_allclose(ObservationFilter._check_filter_phase(pars["p_in"]), pars["p_out"])
+
+
+@pytest.mark.parametrize(
+    "opts",
+    [
+        dict(parameter="PHASE", band=(0.2, 0.8)),
+        dict(parameter="PHASE", values=[0.2, 0.8], is_range=False),
+    ],
+)
+def test_check_filter_phase_invalid(opts):
+    with pytest.raises(ValueError, match="PHASE event filter"):
+        ObservationFilter._check_filter_phase([{"type": "custom", "opts": opts}])
+
+
+@requires_data()
+def test_phase_filter_events_and_livetime():
+    data_store = DataStore.from_dir("$GAMMAPY_DATA/cta-1dc/index/gps")
+    observation = data_store.obs(111630)
+    livetime = observation.observation_live_time_duration
+    n_events = len(observation.events.table)
+
+    observation.obs_filter = ObservationFilter(event_filters=[PHASE_FILTER])
+
+    phase = observation.events.table["PHASE"]
+    assert len(phase) < n_events
+    assert np.all((phase >= 0.2) & (phase < 0.8))
+    assert_allclose(observation.observation_live_time_duration, 0.6 * livetime)

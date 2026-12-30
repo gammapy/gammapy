@@ -14,6 +14,7 @@ from gammapy.data import (
     FixedPointingInfo,
     HDUIndexTable,
     Observation,
+    ObservationFilter,
     ObservationTable,
     observatory_locations,
 )
@@ -1026,3 +1027,85 @@ def test_map_dataset_maker_swgo():
     assert dataset.psf.psf_map.data.shape == (40, 500, 180, 1)
     assert dataset.edisp.edisp_map.data.shape == (40, 30, 180, 1)
     assert dataset.background.data.shape == (30, 180, 1)
+
+
+@requires_data()
+def test_map_maker_phase_filter():
+    # A PHASE event filter keeps a fraction of the observation time: the IRF
+    # background must follow the same fraction as the exposure
+    data_store = DataStore.from_dir("$GAMMAPY_DATA/cta-1dc/index/gps")
+    energy_axis = MapAxis.from_energy_bounds(0.5, 50, 3, unit="TeV")
+    energy_true_axis = MapAxis.from_energy_bounds(
+        0.3, 80, 5, unit="TeV", name="energy_true"
+    )
+    phase_filter = {
+        "type": "custom",
+        "opts": dict(parameter="PHASE", values=(0.2, 0.8)),
+    }
+    maker = MapDatasetMaker(selection=["counts", "exposure", "background"])
+
+    datasets = []
+    for event_filters in [[], [phase_filter]]:
+        obs = data_store.obs(111630)
+        obs.obs_filter = ObservationFilter(event_filters=event_filters)
+        geom = WcsGeom.create(
+            skydir=obs.get_pointing_icrs(obs.tmid),
+            width=2 * u.deg,
+            binsz=0.1,
+            axes=[energy_axis],
+        )
+        empty = MapDataset.create(geom, energy_axis_true=energy_true_axis)
+        datasets.append(maker.run(empty, obs))
+
+    full, phased = datasets
+    assert_allclose(phased.exposure.data, 0.6 * full.exposure.data, rtol=1e-6)
+    assert_allclose(phased.background.data, 0.6 * full.background.data, rtol=1e-6)
+    assert phased.counts.data.sum() < full.counts.data.sum()
+
+
+@requires_data()
+def test_dataset_hawc_phase_filter():
+    # With map IRFs (HAWC), the exposure and the background must follow the
+    # fraction of time kept by a PHASE event filter
+    energy_axis = MapAxis.from_edges(
+        [1.00, 1.78, 3.16, 5.62, 10.0, 17.8, 31.6, 56.2, 100, 177, 316] * u.TeV,
+        name="energy",
+        interp="log",
+    )
+    energy_axis_true = MapAxis.from_energy_bounds(
+        1e-3, 1e4, nbin=140, unit="TeV", name="energy_true"
+    )
+    geom = WcsGeom.create(
+        skydir=SkyCoord(ra=83.63, dec=22.01, unit="deg", frame="icrs"),
+        width=3 * u.deg,
+        axes=[energy_axis],
+        binsz=0.1,
+    )
+    empty = MapDataset.from_geoms(
+        geom, geom_exposure=geom.to_image().to_cube([energy_axis_true])
+    )
+    maker = MapDatasetMaker(selection=["counts", "exposure", "background"])
+    phase_filter = {
+        "type": "custom",
+        "opts": dict(parameter="PHASE", values=(0.2, 0.8)),
+    }
+
+    data_path = "$GAMMAPY_DATA/hawc/crab_events_pass4/"
+    obs_table = ObservationTable.read(data_path + "obs-index-table-GP-Crab.fits.gz")
+    hdu_table = HDUIndexTable.read(data_path + "hdu-index-table-GP-Crab.fits.gz", hdu=9)
+    data_store = DataStore(hdu_table=hdu_table, obs_table=obs_table)
+
+    datasets = []
+    for event_filters in [[], [phase_filter]]:
+        obs = data_store.get_observations()[0]
+        events = obs.events
+        rng = np.random.default_rng(0)
+        events.table["PHASE"] = rng.uniform(0, 1, len(events.table))
+        obs._events = events
+        obs.obs_filter = ObservationFilter(event_filters=event_filters)
+        datasets.append(maker.run(empty, obs))
+
+    full, phased = datasets
+    assert_allclose(phased.exposure.data, 0.6 * full.exposure.data, rtol=1e-6)
+    assert_allclose(phased.background.data, 0.6 * full.background.data, rtol=1e-6)
+    assert phased.counts.data.sum() < full.counts.data.sum()

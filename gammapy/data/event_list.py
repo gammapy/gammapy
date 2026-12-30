@@ -396,9 +396,13 @@ class EventList:
         parameter : str
             Column name to filter on.
         values : tuple, list or `~numpy.ndarray`
-            Value(s) for the parameter to be selected on.
-        is_range : `bool`, optional
-            Treat as numerical range (min,max). Default is True.
+            If ``is_range`` is True, the range ``(min, max)``: only the first two
+            values are used. If ``is_range`` is False, the list of values to keep.
+        is_range : bool, optional
+            How ``values`` is interpreted. If True, as a range: the events with
+            ``min <= value < max`` are kept. If False, as a list of exact values:
+            the events whose value is equal to one of them are kept (numbers,
+            strings or NaN). Default is True.
 
         Returns
         -------

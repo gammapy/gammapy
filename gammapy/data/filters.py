@@ -20,9 +20,20 @@ class ObservationFilter:
         An event filter dictionary needs two keys:
 
         - **type** : str, one of the keys in `~gammapy.data.ObservationFilter.EVENT_FILTER_TYPES`
-        - **opts** : dict, it is passed on to the method of the `~gammapy.data.EventListBase`
-          class that corresponds to the filter type
-          (see `~gammapy.data.ObservationFilter.EVENT_FILTER_TYPES`)
+        - **opts** : dict, passed on to the method of `~gammapy.data.EventList`
+          that corresponds to the filter type:
+
+          - ``"sky_region"``: `~gammapy.data.EventList.select_region`, with ``regions``
+            (and optionally ``wcs``);
+          - ``"custom"``: `~gammapy.data.EventList.select_parameter`, with ``parameter``
+            (column name), ``values`` and ``is_range``. By default (``is_range=True``),
+            ``values=(min, max)`` keeps the events with ``min <= value < max``. With
+            ``is_range=False``, ``values`` is a list and the events whose value is
+            equal to one of them are kept, e.g. a list of telescope IDs.
+
+        A ``"PHASE"`` filter must select a phase range, ``values=(min, max)`` with
+        ``is_range=True``: the livetime is then multiplied by the fraction of the
+        phases kept (see ``livetime_fraction``).
 
         The filtered event list will be an intersection of all filters. A union
         of filters is not supported yet. Default is None.
@@ -40,7 +51,7 @@ class ObservationFilter:
     >>> time_filter = Time(["2021-03-27T20:10:00", "2021-03-27T20:20:00"])
     >>> phase_filter = {
     ...     "type": "custom",
-    ...     "opts": dict(parameter="PHASE", band=(0.2, 0.8)),
+    ...     "opts": dict(parameter="PHASE", values=(0.2, 0.8)),
     ... }
     >>>
     >>> my_obs_filter = ObservationFilter(
@@ -67,7 +78,11 @@ class ObservationFilter:
 
     @property
     def livetime_fraction(self):
-        """Fraction of the livetime kept when applying the event_filters."""
+        """Fraction of the livetime kept when applying the event_filters.
+
+        It is the length of the intersection of the phase ranges of the "PHASE"
+        event filters, and 1 without such a filter.
+        """
         return self._check_filter_phase(self.event_filters)
 
     def filter_events(self, events):
@@ -75,12 +90,12 @@ class ObservationFilter:
 
         Parameters
         ----------
-        events : `~gammapy.data.EventListBase`
+        events : `~gammapy.data.EventList`
             Event list to which the filters will be applied.
 
         Returns
         -------
-        filtered_events : `~gammapy.data.EventListBase`
+        filtered_events : `~gammapy.data.EventList`
             The filtered event list.
         """
         filtered_events = self._filter_by_time(events)
@@ -122,11 +137,23 @@ class ObservationFilter:
 
     @staticmethod
     def _check_filter_phase(event_filter):
-        if not event_filter:
-            return 1
-        for f in event_filter:
-            if f.get("opts").get("parameter") == "PHASE":
-                band = f.get("opts").get("band")
-                return band[1] - band[0]
-            else:
-                return 1
+        # The event filters are applied one after the other: the kept phases
+        # are the intersection of the phase ranges.
+        phase_min, phase_max = 0, 1
+        for f in event_filter or []:
+            opts = f.get("opts", {})
+            if opts.get("parameter") != "PHASE":
+                continue
+            if "values" not in opts:
+                raise ValueError(
+                    "A PHASE event filter needs a 'values' option with the phase "
+                    f"range, got options {list(opts)}."
+                )
+            if not opts.get("is_range", True):
+                raise ValueError(
+                    "A PHASE event filter must select a phase range (is_range=True)."
+                )
+            values = opts["values"]
+            phase_min = max(phase_min, values[0])
+            phase_max = min(phase_max, values[1])
+        return max(phase_max - phase_min, 0)
