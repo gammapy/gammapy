@@ -1799,27 +1799,8 @@ class MapDataset(Dataset):
         """Counts statistics of the dataset."""
         return CashCountsStatistic(self.counts, self.npred_background())
 
-    def info_dict(self, in_safe_data_range=True):
-        """Info dict with summary statistics, summed over energy.
-
-        Parameters
-        ----------
-        in_safe_data_range : bool
-            Whether to sum only in the safe energy range. Default is True.
-
-        Returns
-        -------
-        info_dict : dict
-            Dictionary with summary info.
-        """
-        info = {}
-        info["name"] = self.name
-
-        if self.mask_safe and in_safe_data_range:
-            mask = self.mask_safe.data.astype(bool)
-        else:
-            mask = slice(None)
-
+    def _info_dict_counts(self, mask):
+        """Counts and background related summary quantities."""
         counts = 0
         background, excess, sqrt_ts = np.nan, np.nan, np.nan
 
@@ -1832,22 +1813,22 @@ class MapDataset(Dataset):
                 excess = summed_stat.n_sig
                 sqrt_ts = summed_stat.sqrt_ts
 
-        info["counts"] = int(counts)
-        info["excess"] = float(excess)
-        info["sqrt_ts"] = sqrt_ts
-        info["background"] = float(background)
+        return {
+            "counts": int(counts),
+            "excess": float(excess),
+            "sqrt_ts": sqrt_ts,
+            "background": float(background),
+        }
 
+    def _info_dict_npred(self, mask, background):
+        """Predicted counts summary quantities."""
         npred = np.nan
         if self.models or not np.isnan(background):
             npred = self.npred().data[mask].sum()
 
-        info["npred"] = float(npred)
-
         npred_background = np.nan
         if self.background:
             npred_background = self.npred_background().data[mask].sum()
-
-        info["npred_background"] = float(npred_background)
 
         npred_signal = np.nan
         if self.models and (
@@ -1855,8 +1836,14 @@ class MapDataset(Dataset):
         ):
             npred_signal = self.npred_signal().data[mask].sum()
 
-        info["npred_signal"] = float(npred_signal)
+        return {
+            "npred": float(npred),
+            "npred_background": float(npred_background),
+            "npred_signal": float(npred_signal),
+        }
 
+    def _info_dict_exposure(self):
+        """Exposure related summary quantities."""
         exposure_min = np.nan * u.Unit("cm s")
         exposure_max = np.nan * u.Unit("cm s")
         livetime = np.nan * u.s
@@ -1875,9 +1862,55 @@ class MapDataset(Dataset):
             exposure_max = np.max(self.exposure.quantity[mask_exposure])
             livetime = self.exposure.meta.get("livetime", np.nan * u.s).copy()
 
-        info["exposure_min"] = exposure_min.item()
-        info["exposure_max"] = exposure_max.item()
-        info["livetime"] = livetime
+        return {
+            "exposure_min": exposure_min.item(),
+            "exposure_max": exposure_max.item(),
+            "livetime": livetime,
+        }
+
+    def _info_dict_stat(self):
+        """Number of bins and fit statistic summary quantities."""
+        n_bins = 0
+        if self.counts is not None:
+            n_bins = self.counts.data.size
+
+        n_fit_bins = 0
+        if self.mask is not None:
+            n_fit_bins = np.sum(self.mask.data)
+
+        stat_sum = np.nan
+        if self.counts is not None and self.models is not None:
+            stat_sum = self.stat_sum_likelihood()
+
+        return {
+            "n_bins": int(n_bins),
+            "n_fit_bins": int(n_fit_bins),
+            "stat_type": self.stat_type,
+            "stat_sum": float(stat_sum),
+        }
+
+    def info_dict(self, in_safe_data_range=True):
+        """Info dict with summary statistics, summed over energy.
+
+        Parameters
+        ----------
+        in_safe_data_range : bool
+            Whether to sum only in the safe energy range. Default is True.
+
+        Returns
+        -------
+        info_dict : dict
+            Dictionary with summary info.
+        """
+        if self.mask_safe and in_safe_data_range:
+            mask = self.mask_safe.data.astype(bool)
+        else:
+            mask = slice(None)
+
+        info = {"name": self.name}
+        info.update(self._info_dict_counts(mask))
+        info.update(self._info_dict_npred(mask, info["background"]))
+        info.update(self._info_dict_exposure())
 
         ontime = u.Quantity(np.nan, "s")
         if self.gti:
@@ -1889,25 +1922,7 @@ class MapDataset(Dataset):
         info["background_rate"] = info["background"] / info["livetime"]
         info["excess_rate"] = info["excess"] / info["livetime"]
 
-        # data section
-        n_bins = 0
-        if self.counts is not None:
-            n_bins = self.counts.data.size
-        info["n_bins"] = int(n_bins)
-
-        n_fit_bins = 0
-        if self.mask is not None:
-            n_fit_bins = np.sum(self.mask.data)
-
-        info["n_fit_bins"] = int(n_fit_bins)
-        info["stat_type"] = self.stat_type
-
-        stat_sum = np.nan
-        if self.counts is not None and self.models is not None:
-            stat_sum = self.stat_sum_likelihood()
-
-        info["stat_sum"] = float(stat_sum)
-
+        info.update(self._info_dict_stat())
         return info
 
     def to_spectrum_dataset(self, on_region, containment_correction=False, name=None):
