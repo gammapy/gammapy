@@ -56,6 +56,10 @@ REQUIRED_COLUMNS = {
 
 REQUIRED_QUANTITIES_SCAN = ["stat_scan", "stat"]
 
+# Reference fluxes kept as read from a file when no reference model is given:
+# integrating a template rebuilt from ``ref_dnde`` does not give them back.
+REFERENCE_FLUXES_STORED = ["ref_flux", "ref_eflux"]
+
 OPTIONAL_QUANTITIES = {
     "dnde": ["dnde_err", "dnde_errp", "dnde_errn", "dnde_ul", "dnde_sensitivity"],
     "e2dnde": [
@@ -632,11 +636,18 @@ class FluxMaps:
 
     @property
     def flux_ref(self):
-        """Reference integral flux."""
+        """Reference integral flux.
+
+        Taken from the stored ``ref_flux`` values when they were read from a file
+        without reference model, computed from the reference model otherwise.
+        """
         if not self.is_convertible_to_flux_sed_type:
             raise ValueError(
                 "Missing energy range definition, cannot convert to SED type 'flux'."
             )
+
+        if "ref_flux" in self._data:
+            return self._data["ref_flux"].quantity
 
         energy_min = self.energy_axis.edges[:-1]
         energy_max = self.energy_axis.edges[1:]
@@ -645,11 +656,18 @@ class FluxMaps:
 
     @property
     def eflux_ref(self):
-        """Reference energy flux."""
+        """Reference energy flux.
+
+        Taken from the stored ``ref_eflux`` values when they were read from a file
+        without reference model, computed from the reference model otherwise.
+        """
         if not self.is_convertible_to_flux_sed_type:
             raise ValueError(
                 "Missing energy range definition, cannot convert to SED type 'eflux'."
             )
+
+        if "ref_eflux" in self._data:
+            return self._data["ref_eflux"].quantity
 
         energy_min = self.energy_axis.edges[:-1]
         energy_max = self.energy_axis.edges[1:]
@@ -1167,6 +1185,8 @@ class FluxMaps:
         new = deepcopy(self)
         if reference_model is not None:
             new._reference_model = reference_model.copy()
+            for name in REFERENCE_FLUXES_STORED:
+                new._data.pop(name, None)
             log.warning(
                 "Changing the reference model will change the fluxes. Handle with care."
             )

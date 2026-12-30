@@ -1,0 +1,1 @@
+Keep the stored ``ref_flux`` and ``ref_eflux`` columns when reading likelihood flux points without reference model, instead of recomputing them from a template model: the fluxes of a single energy bin light curve were wrong.
