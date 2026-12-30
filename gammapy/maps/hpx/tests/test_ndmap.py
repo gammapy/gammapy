@@ -189,6 +189,27 @@ def test_hpxmap_interp_by_coord_fill_value(method):
     assert_allclose(values, [1, 0])
 
 
+def test_hpxmap_interpolate_energy():
+    axis = MapAxis.from_energy_bounds("1 GeV", "100 GeV", nbin=4, name="energy")
+    m = HpxNDMap.create(nside=4, axes=[axis])
+    m.data[:] = np.array([1000, 100, 10, 1])[:, None]
+
+    # Sample both sides of the same bin edge, in a different energy unit.
+    energy = [9990, 10000, 10010] * u.MeV
+    values = m.interp_by_coord({"lon": 0, "lat": 0, "energy": energy})
+    # A WCS map with the same planes interpolates linearly in log energy.
+    assert_allclose(values, [55.078212, 55.0, 54.921866], atol=1e-6)
+
+
+def test_hpxmap_interpolate_single_plane():
+    axis = MapAxis.from_energy_bounds("1 GeV", "10 GeV", nbin=1, name="energy")
+    m = HpxNDMap.create(nside=4, axes=[axis])
+    m.data[:] = 7
+    coords = {"lon": 0, "lat": 0, "energy": [2, 8, 12] * u.GeV}
+    values = m.interp_by_coord(coords, fill_value=-1)
+    assert_allclose(values, [7, 7, -1])
+
+
 def test_hpxmap_interp_by_coord_quantities():
     ax = MapAxis(np.logspace(0.0, 3.0, 3), interp="log", name="energy", unit="TeV")
     geom = HpxGeom(nside=1, axes=[ax])
