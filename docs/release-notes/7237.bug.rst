@@ -1,0 +1,1 @@
+Fix spectrum plots for HGPS sources with missing energy bounds by applying the default values in `~gammapy.catalog.SourceCatalogObjectHGPS.energy_range` only to missing bounds.
