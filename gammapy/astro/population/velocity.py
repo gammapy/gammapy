@@ -16,6 +16,12 @@ __all__ = [
 VMIN, VMAX = Quantity([0, 4000], "km/s")
 
 
+def _maxwellian(v, sigma):
+    """Speed distribution for a Gaussian velocity dispersion per component."""
+    x = v / sigma
+    return np.sqrt(2 / np.pi) * x**2 * np.exp(-0.5 * x**2) / sigma
+
+
 class FaucherKaspi2006VelocityMaxwellian(Fittable1DModel):
     r"""Maxwellian pulsar velocity distribution.
 
@@ -46,10 +52,8 @@ class FaucherKaspi2006VelocityMaxwellian(Fittable1DModel):
 
     @staticmethod
     def evaluate(v, amplitude, sigma):
-        """One dimensional velocity model function."""
-        term1 = np.sqrt(2 / np.pi) * v**2 / sigma**3
-        term2 = np.exp(-(v**2) / (2 * sigma**2))
-        return amplitude * term1 * term2
+        """Evaluate the Maxwellian speed distribution."""
+        return amplitude * _maxwellian(v, sigma)
 
 
 class FaucherKaspi2006VelocityBimodal(Fittable1DModel):
@@ -92,11 +96,10 @@ class FaucherKaspi2006VelocityBimodal(Fittable1DModel):
 
     @staticmethod
     def evaluate(v, amplitude, sigma_1, sigma_2, w):
-        """One dimensional Faucher-Guigere & Kaspi 2006 velocity model function."""
-        A = amplitude * np.sqrt(2 / np.pi) * v**2
-        term1 = (w / sigma_1**3) * np.exp(-(v**2) / (2 * sigma_1**2))
-        term2 = (1 - w) / sigma_2**3 * np.exp(-(v**2) / (2 * sigma_2**2))
-        return A * (term1 + term2)
+        """Evaluate the mixture of two Maxwellian speed distributions."""
+        slow = _maxwellian(v, sigma_1)
+        fast = _maxwellian(v, sigma_2)
+        return amplitude * (w * slow + (1 - w) * fast)
 
 
 class Paczynski1990Velocity(Fittable1DModel):

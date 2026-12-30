@@ -2,6 +2,7 @@
 """Simulate source catalogs."""
 
 import numpy as np
+from scipy.stats import norm
 from astropy.coordinates import SkyCoord
 from astropy.table import Column, Table
 from astropy.units import Quantity
@@ -313,8 +314,8 @@ def add_pulsar_parameters(
     """Add pulsar parameters to the table.
 
     The birth period and the logarithm of the equatorial surface magnetic field
-    are drawn from normal distributions. The default values are the ones of
-    the optimal model in Table 6 of [1]_.
+    are drawn from normal distributions. Birth periods are restricted to the
+    range 0 to 2 seconds. The defaults follow the optimal model in Table 6 of [1]_.
 
     Parameters
     ----------
@@ -325,9 +326,9 @@ def add_pulsar_parameters(
     B_stdv : float, optional
         The standard deviation of log10(B / Gauss). Default is 0.55.
     P_mean : float, optional
-        The mean of the birth period. Default is 0.3 (seconds).
+        Mean of the untruncated birth period distribution in seconds. Default is 0.3.
     P_stdv : float, optional
-        The standard deviation of the birth period. Default is 0.15 (seconds).
+        Standard deviation of the same distribution in seconds. Default is 0.15.
     random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}, optional
         Defines random number generator initialisation.
         Passed to `~gammapy.utils.random.get_random_state`.
@@ -351,10 +352,8 @@ def add_pulsar_parameters(
     age = table["age"].quantity
 
     # Draw the initial values for the period and magnetic field
-    def p_dist(x):
-        return np.exp(-0.5 * ((x - P_mean) / P_stdv) ** 2)
-
-    p0_birth = draw(0, 2, len(table), p_dist, random_state=random_state)
+    birth_period = norm(loc=P_mean, scale=P_stdv)
+    p0_birth = draw(0, 2, len(table), birth_period.pdf, random_state=random_state)
     p0_birth = Quantity(p0_birth, "s")
 
     log10_b_psr = random_state.normal(B_mean, B_stdv, len(table))

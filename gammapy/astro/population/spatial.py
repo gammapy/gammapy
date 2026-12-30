@@ -255,9 +255,9 @@ class FaucherKaspi2006(Fittable1DModel):
     @staticmethod
     def evaluate(r, amplitude, r_0, sigma):
         """Evaluate model."""
-        term1 = 1.0 / (np.sqrt(2 * np.pi) * sigma)
-        term2 = np.exp(-((r - r_0) ** 2) / (2 * sigma**2))
-        return amplitude * term1 * term2 / (2 * np.pi * r)
+        x = (r - r_0) / sigma
+        radial_pdf = np.exp(-0.5 * x**2) / (np.sqrt(2 * np.pi) * sigma)
+        return amplitude * radial_pdf / (2 * np.pi * r)
 
 
 class Lorimer2006(Fittable1DModel):

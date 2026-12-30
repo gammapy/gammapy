@@ -4,6 +4,7 @@
 import numbers
 import numpy as np
 import scipy.integrate
+from scipy.stats import rv_histogram
 from astropy.coordinates import Angle
 from astropy.time import TimeDelta
 
@@ -66,9 +67,8 @@ def draw(low, high, size, dist, random_state="random-seed", *args, **kwargs):
     edges = np.linspace(low, high, 1001)
     centers = (edges[:-1] + edges[1:]) / 2
 
-    # cumulative distribution at the bin edges
-    cdf = np.insert(np.cumsum(dist(centers)), 0, 0)
-    return np.interp(random_state.uniform(size=size), cdf / cdf[-1], edges)
+    distribution = rv_histogram((dist(centers), edges), density=True)
+    return distribution.rvs(size=size, random_state=random_state)
 
 
 def get_random_state(init):

@@ -2,7 +2,12 @@
 """Other coordinate and distance-related functions."""
 
 import numpy as np
-from astropy.units import Quantity, Unit
+from astropy.coordinates import (
+    CartesianDifferential,
+    CartesianRepresentation,
+    SphericalDifferential,
+)
+from astropy.units import Quantity
 
 __all__ = [
     "cartesian",
@@ -32,15 +37,17 @@ def polar(x, y):
     return r, theta
 
 
-def _relative_position(x, y, z, obs_pos):
-    """Source offsets along l = 90 deg, l = 0 deg and the north Galactic pole."""
+def _galactic_cartesian(x, y, z, obs_pos):
+    """Source position relative to the observer in Galactic Cartesian axes."""
     if obs_pos is None:
-        return x, D_SUN_TO_GALACTIC_CENTER - y, z
+        obs_pos = (0, D_SUN_TO_GALACTIC_CENTER, 0)
 
     x_obs, y_obs, z_obs = (Quantity(value, "kpc") for value in obs_pos)
     if not (x_obs.isscalar and y_obs.isscalar and z_obs.isscalar):
         raise ValueError("obs_pos must contain three scalar coordinates.")
-    return x - x_obs, y_obs - y, z - z_obs
+
+    # Galactic axes point to l = 0 deg (-y), l = 90 deg (+x) and the north pole (+z).
+    return CartesianRepresentation(y_obs - y, x - x_obs, z - z_obs)
 
 
 def galactic(x, y, z, obs_pos=None):
@@ -70,10 +77,10 @@ def galactic(x, y, z, obs_pos=None):
     .. [1] `Faucher-Giguère and Kaspi (2006), "Birth and Evolution of Isolated Radio Pulsars"
        <https://ui.adsabs.harvard.edu/abs/2006ApJ...643..332F>`_
     """
-    x, y_prime, z = _relative_position(x, y, z, obs_pos)
-    d = np.sqrt(x**2 + y_prime**2 + z**2)
-    glon = np.arctan2(x, y_prime).to("deg")
-    glat = np.arcsin(z / d).to("deg")
+    position = _galactic_cartesian(x, y, z, obs_pos)
+    d = position.norm().to(x.unit)
+    glon = np.arctan2(position.y, position.x).to("deg")
+    glat = np.arcsin(position.z / d).to("deg")
     return d, glon, glat
 
 
@@ -99,14 +106,10 @@ def velocity_glon_glat(x, y, z, vx, vy, vz, obs_pos=None):
     v_glon, v_glat : `~astropy.units.Quantity`
         Projected velocity in Galactic sky coordinates.
     """
-    x, y_prime, z = _relative_position(x, y, z, obs_pos)
-    r2 = x**2 + y_prime**2
-    d = np.sqrt(r2 + z**2)
-
-    v_glon = (y_prime * vx + x * vy) / r2
-    v_radial = (x * vx - y_prime * vy + z * vz) / d
-    v_glat = (vz - v_radial * z / d) / np.sqrt(r2)
-    return v_glon * Unit("rad"), v_glat * Unit("rad")
+    position = _galactic_cartesian(x, y, z, obs_pos)
+    velocity = CartesianDifferential(-vy, vx, vz)
+    rates = velocity.represent_as(SphericalDifferential, base=position)
+    return rates.d_lon, rates.d_lat
 
 
 def motion_since_birth(v, age, theta, phi):
