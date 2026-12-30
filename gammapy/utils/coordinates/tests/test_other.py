@@ -1,4 +1,5 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
+import pytest
 import numpy as np
 from numpy.testing import assert_allclose
 import astropy.units as u
@@ -17,6 +18,17 @@ def test_galactic():
     z = Quantity(0, "kpc")
     reference = (Quantity(8.5, "kpc"), Quantity(0, "deg"), Quantity(0, "deg"))
     assert galactic(x, y, z) == reference
+    assert galactic(x, y, z, obs_pos=[0, 8500, 0] * u.pc) == reference
+
+
+def test_invalid_observer_position():
+    position = [1, 2, 3] * u.kpc
+    with pytest.raises(ValueError):
+        galactic(*position, obs_pos=(1, 2))
+    with pytest.raises(ValueError, match="scalar"):
+        galactic(*position, obs_pos=(1, 2, [3, 4]))
+    with pytest.raises(u.UnitConversionError):
+        galactic(*position, obs_pos=(1, 2, 3 * u.s))
 
 
 def test_galactic_frame():

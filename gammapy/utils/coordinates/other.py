@@ -32,6 +32,17 @@ def polar(x, y):
     return r, theta
 
 
+def _relative_position(x, y, z, obs_pos):
+    """Source offsets along l = 90 deg, l = 0 deg and the north Galactic pole."""
+    if obs_pos is None:
+        return x, D_SUN_TO_GALACTIC_CENTER - y, z
+
+    x_obs, y_obs, z_obs = (Quantity(value, "kpc") for value in obs_pos)
+    if not (x_obs.isscalar and y_obs.isscalar and z_obs.isscalar):
+        raise ValueError("obs_pos must contain three scalar coordinates.")
+    return x - x_obs, y_obs - y, z - z_obs
+
+
 def galactic(x, y, z, obs_pos=None):
     """Compute galactic coordinates lon, lat and distance.
 
@@ -44,27 +55,29 @@ def galactic(x, y, z, obs_pos=None):
     ----------
     x, y, z : `~astropy.units.Quantity`
         Position in x, y, z direction.
-    obs_pos : tuple, optional
-        Not used. The observer is always at the position of the Sun.
+    obs_pos : tuple or `~astropy.units.Quantity`, optional
+        Galactocentric observer position (x, y, z) in the same frame.
+        Each component is a length or a number in kpc. Default is None
+        (the Sun). Moving the observer keeps the Galactic axes fixed.
 
     Returns
     -------
     d, glon, glat : `~astropy.units.Quantity`
-        Distance from the Sun, Galactic longitude and latitude.
+        Distance from the observer, Galactic longitude and latitude.
 
     References
     ----------
     .. [1] `Faucher-Giguère and Kaspi (2006), "Birth and Evolution of Isolated Radio Pulsars"
        <https://ui.adsabs.harvard.edu/abs/2006ApJ...643..332F>`_
     """
-    y_prime = D_SUN_TO_GALACTIC_CENTER - y
+    x, y_prime, z = _relative_position(x, y, z, obs_pos)
     d = np.sqrt(x**2 + y_prime**2 + z**2)
     glon = np.arctan2(x, y_prime).to("deg")
     glat = np.arcsin(z / d).to("deg")
     return d, glon, glat
 
 
-def velocity_glon_glat(x, y, z, vx, vy, vz):
+def velocity_glon_glat(x, y, z, vx, vy, vz, obs_pos=None):
     """
     Compute projected angular velocity in galactic coordinates.
 
@@ -77,13 +90,16 @@ def velocity_glon_glat(x, y, z, vx, vy, vz):
         Position in x, y, z direction.
     vx, vy, vz : `~astropy.units.Quantity`
         Velocity in x, y, z direction.
+    obs_pos : tuple or `~astropy.units.Quantity`, optional
+        Observer position as in `~gammapy.utils.coordinates.galactic`.
+        Default is None (the Sun).
 
     Returns
     -------
     v_glon, v_glat : `~astropy.units.Quantity`
         Projected velocity in Galactic sky coordinates.
     """
-    y_prime = D_SUN_TO_GALACTIC_CENTER - y
+    x, y_prime, z = _relative_position(x, y, z, obs_pos)
     d = np.sqrt(x**2 + y_prime**2 + z**2)
     r = np.sqrt(x**2 + y_prime**2)
 

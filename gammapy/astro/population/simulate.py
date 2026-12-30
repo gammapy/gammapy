@@ -444,8 +444,10 @@ def add_observed_parameters(table, obs_pos=None):
     ----------
     table : `~astropy.table.Table`
         Input table.
-    obs_pos : tuple, optional
-        Not used. The observer is always at the position of the Sun.
+    obs_pos : tuple or `~astropy.units.Quantity`, optional
+        Galactocentric position (x, y, z) of a stationary observer.
+        Each component is a length or a number in kpc. Default is None
+        (the Sun). Moving the observer keeps the Galactic axes fixed.
 
     Returns
     -------
@@ -459,7 +461,7 @@ def add_observed_parameters(table, obs_pos=None):
     distance, glon, glat = astrometry.galactic(x, y, z, obs_pos=obs_pos)
 
     # Compute projected velocity
-    v_glon, v_glat = astrometry.velocity_glon_glat(x, y, z, vx, vy, vz)
+    v_glon, v_glat = astrometry.velocity_glon_glat(x, y, z, vx, vy, vz, obs_pos=obs_pos)
 
     coordinate = SkyCoord(glon, glat, unit="deg", frame="galactic").transform_to("icrs")
     ra, dec = coordinate.ra.deg, coordinate.dec.deg

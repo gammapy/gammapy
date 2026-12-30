@@ -201,6 +201,21 @@ def test_add_observed_parameters():
     assert_allclose(d["DEC"], -24.817357, atol=1e-5)
 
 
+def test_add_observed_parameters_observer_position():
+    table = Table()
+    table["x"], table["y"], table["z"] = [[4], [2], [1]] * u.kpc
+    table["vx"], table["vy"], table["vz"] = [[0.04], [0.03], [0.1]] * u.kpc / u.Myr
+
+    # The source is 3 kpc east and 4 kpc towards l = 0 deg, with no radial motion.
+    obs_pos = (1, 6000 * u.pc, 1 * u.kpc)
+    source = add_observed_parameters(table, obs_pos=obs_pos)[0]
+    assert_allclose(source["distance"], 5000)
+    assert_allclose(source["GLON"], np.degrees(np.arctan2(3, 4)))
+    assert_allclose(source["GLAT"], 0)
+    assert_allclose(source["VGLON"], np.degrees(0.05 / 5))
+    assert_allclose(source["VGLAT"], np.degrees(0.1 / 5))
+
+
 def test_chain_all():
     # Test that running the simulation functions in chain works
     table = make_base_catalog_galactic(n_sources=10, random_state=0)
