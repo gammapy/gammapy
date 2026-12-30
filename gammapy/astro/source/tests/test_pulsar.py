@@ -1,4 +1,5 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
+import pytest
 import scipy.integrate
 from numpy.testing import assert_allclose
 from astropy.table import Table
@@ -76,8 +77,49 @@ def test_Pulsar_energy_integrated():
     assert_allclose(energies, pulsar.energy_integrated(time).value, rtol=0.2)
 
 
+def test_Pulsar_tau():
+    """Characteristic age P / (2 P_dot) equals tau_0 + t for n = 3"""
+    tau = pulsar.tau(time)
+    assert_quantity_allclose(tau, pulsar.tau_0 + time)
+
+    simple_pulsar = SimplePulsar(P=pulsar.period(time), P_dot=pulsar.period_dot(time))
+    assert_quantity_allclose(tau, simple_pulsar.tau)
+
+
 def test_Pulsar_magnetic_field():
     b = pulsar.magnetic_field(time)
     assert b.unit == "G"
     assert pulsar.B.unit == "G"
     assert_allclose(b.value, pulsar.B.value)
+
+
+def test_Pulsar_L_0():
+    """Test that a given spin-down luminosity at birth is used"""
+    L_0 = Quantity(1e38, "erg s-1")
+    pulsar = Pulsar(P_0="0.1 s", B="1e12 G", L_0=L_0)
+
+    # For n = 3 the luminosity drops by a factor 4 and half of the energy is
+    # released when the age is tau_0
+    tau_0 = pulsar.tau_0
+    assert_quantity_allclose(pulsar.luminosity_spindown("0 yr"), L_0)
+    assert_quantity_allclose(pulsar.luminosity_spindown(tau_0), L_0 / 4)
+    assert_quantity_allclose(pulsar.energy_integrated(tau_0), L_0 * tau_0 / 2)
+
+
+# Numerical integration of the spin-down law dν/dt = -K ν**n and the
+# radiated power to 100 kyr (Gaensler & Slane 2006, Sect. 2.1.2).
+@pytest.mark.parametrize(
+    "n, period, period_dot, luminosity, energy",
+    [
+        (2, 0.130817969, 9.76562500e-15, 1.72209686e35, 8.20481066e47),
+        (2.5, 0.128830380, 8.60381175e-15, 1.58853129e35, 7.84616094e47),
+        (3, 0.127136123, 7.68123549e-15, 1.47565192e35, 7.52706767e47),
+    ],
+)
+def test_Pulsar_braking_index(n, period, period_dot, luminosity, energy):
+    pulsar = Pulsar(P_0="0.1 s", B="1e12 G", n=n)
+    age = Quantity(100, "kyr")
+    assert_allclose(pulsar.period(age).to_value("s"), period)
+    assert_allclose(pulsar.period_dot(age), period_dot)
+    assert_allclose(pulsar.luminosity_spindown(age).to_value("erg s-1"), luminosity)
+    assert_allclose(pulsar.energy_integrated(age).to_value("erg"), energy)

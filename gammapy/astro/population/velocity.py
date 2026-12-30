@@ -16,6 +16,12 @@ __all__ = [
 VMIN, VMAX = Quantity([0, 4000], "km/s")
 
 
+def _maxwellian(v, sigma):
+    """Speed distribution for a Gaussian velocity dispersion per component."""
+    x = v / sigma
+    return np.sqrt(2 / np.pi) * x**2 * np.exp(-0.5 * x**2) / sigma
+
+
 class FaucherKaspi2006VelocityMaxwellian(Fittable1DModel):
     r"""Maxwellian pulsar velocity distribution.
 
@@ -28,12 +34,14 @@ class FaucherKaspi2006VelocityMaxwellian(Fittable1DModel):
     amplitude : float
         Value of the integral.
     sigma : float
-        Velocity parameter (km s^-1).
+        Velocity parameter (km s^-1). The default is the value from [2]_.
 
     References
     ----------
     .. [1] `Faucher-Giguère and Kaspi (2006), "Birth and Evolution of Isolated Radio Pulsars"
        <https://ui.adsabs.harvard.edu/abs/2006ApJ...643..332F>`_
+    .. [2] `Hobbs et al. (2005), "A statistical study of 233 pulsar proper motions"
+       <https://ui.adsabs.harvard.edu/abs/2005MNRAS.360..974H>`_
     """
 
     amplitude = Parameter(default=1.0)
@@ -44,10 +52,8 @@ class FaucherKaspi2006VelocityMaxwellian(Fittable1DModel):
 
     @staticmethod
     def evaluate(v, amplitude, sigma):
-        """One dimensional velocity model function."""
-        term1 = np.sqrt(2 / np.pi) * v**2 / sigma**3
-        term2 = np.exp(-(v**2) / (2 * sigma**2))
-        return term1 * term2
+        """Evaluate the Maxwellian speed distribution."""
+        return amplitude * _maxwellian(v, sigma)
 
 
 class FaucherKaspi2006VelocityBimodal(Fittable1DModel):
@@ -58,7 +64,8 @@ class FaucherKaspi2006VelocityBimodal(Fittable1DModel):
         \exp \left(-\frac{v^2}{2\sigma_1^2} \right) + \frac{1-w}{\sigma_2^3}
         \exp \left(-\frac{v^2}{2\sigma_2^2} \right) \right]
 
-    Formula (7) in [1]_.
+    Distribution of the three-dimensional velocity for formula (7) in [1]_, which
+    describes one velocity component.
 
     Parameters
     ----------
@@ -89,15 +96,14 @@ class FaucherKaspi2006VelocityBimodal(Fittable1DModel):
 
     @staticmethod
     def evaluate(v, amplitude, sigma_1, sigma_2, w):
-        """One dimensional Faucher-Guigere & Kaspi 2006 velocity model function."""
-        A = amplitude * np.sqrt(2 / np.pi) * v**2
-        term1 = (w / sigma_1**3) * np.exp(-(v**2) / (2 * sigma_1**2))
-        term2 = (1 - w) / sigma_2**3 * np.exp(-(v**2) / (2 * sigma_2**2))
-        return A * (term1 + term2)
+        """Evaluate the mixture of two Maxwellian speed distributions."""
+        slow = _maxwellian(v, sigma_1)
+        fast = _maxwellian(v, sigma_2)
+        return amplitude * (w * slow + (1 - w) * fast)
 
 
 class Paczynski1990Velocity(Fittable1DModel):
-    r"""Distribution by Lyne 1982 and adopted by Paczynski and Faucher.
+    r"""Pulsar velocity distribution introduced by Paczynski.
 
     .. math::
         f(v) = A\frac{4}{\pi} \frac{1}{v_0 \left[1 + (v / v_0) ^ 2 \right] ^ 2}
@@ -109,12 +115,15 @@ class Paczynski1990Velocity(Fittable1DModel):
     amplitude : float
         Value of the integral.
     v_0 : float
-        Velocity parameter (km s^-1).
+        Velocity parameter (km s^-1). The default is the value from Table 1 in [2]_,
+        while [1]_ uses 270 km s^-1.
 
     References
     ----------
     .. [1] `Paczynski (1990), "A Test of the Galactic Origin of Gamma-Ray Bursts"
        <https://ui.adsabs.harvard.edu/abs/1990ApJ...348..485P>`_
+    .. [2] `Faucher-Giguère and Kaspi (2006), "Birth and Evolution of Isolated Radio Pulsars"
+       <https://ui.adsabs.harvard.edu/abs/2006ApJ...643..332F>`_
     """
 
     amplitude = Parameter(default=1.0)

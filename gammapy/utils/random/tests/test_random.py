@@ -4,12 +4,28 @@ from numpy.testing import assert_allclose
 from astropy import units as u
 from astropy.coordinates import Angle
 from gammapy.utils.random import (
+    draw,
     sample_powerlaw,
     sample_sphere,
     sample_sphere_distance,
     sample_times,
 )
 from gammapy.utils.testing import assert_quantity_allclose
+
+
+def test_draw():
+    # NumPy's uniform sample with seed 7 reaches both outer half-bins.
+    x = draw(low=0, high=2, size=1000, dist=np.ones_like, random_state=7)
+    assert_allclose(x.min(), 0.00036983806)
+    assert_allclose(x.max(), 1.99946603)
+
+    # Reference moments from the exact quantiles for a linear density.
+    x = draw(low=0, high=1, size=1000, dist=lambda x: x, random_state=7)
+    assert_allclose(x.mean(), 0.6643281, atol=1e-6)
+    assert_allclose(x.std(), 0.2361471, atol=1e-6)
+
+    # one sample is an array as well
+    assert draw(low=0, high=1, size=1, dist=np.ones_like).shape == (1,)
 
 
 def test_sample_sphere():

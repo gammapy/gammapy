@@ -1,6 +1,8 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 import pytest
+import numpy as np
 from numpy.testing import assert_allclose
+from scipy.integrate import quad
 from gammapy.astro.population.velocity import (
     FaucherKaspi2006VelocityBimodal,
     FaucherKaspi2006VelocityMaxwellian,
@@ -27,3 +29,7 @@ def test_velocity_model(case):
     model = case["class"]()
     y = model(case["x"])
     assert_allclose(y, case["y"], rtol=1e-5)
+
+    model.amplitude = 3
+    integral = quad(model, 0, np.inf)[0]
+    assert_allclose(integral, 3, rtol=1e-6)
