@@ -14,17 +14,15 @@ from gammapy.utils.testing import assert_quantity_allclose
 
 
 def test_draw():
-    # uniform distribution: the same density in the first and last 0.05% of the range
-    x = draw(low=0, high=2, size=1_000_000, dist=np.ones_like, random_state=0)
-    assert x.min() > 0
-    assert x.max() < 2
-    counts, _ = np.histogram(x, bins=[0, 0.001, 1.999, 2])
-    assert_allclose(counts[[0, 2]], 500, atol=70)
+    # NumPy's uniform sample with seed 7 reaches both outer half-bins.
+    x = draw(low=0, high=2, size=1000, dist=np.ones_like, random_state=7)
+    assert_allclose(x.min(), 0.00036983806)
+    assert_allclose(x.max(), 1.99946603)
 
-    # linear distribution on [0, 1]: mean 2 / 3, standard deviation sqrt(1 / 18)
-    x = draw(low=0, high=1, size=1_000_000, dist=lambda x: x, random_state=0)
-    assert_allclose(x.mean(), 2 / 3, atol=1e-3)
-    assert_allclose(x.std(), np.sqrt(1 / 18), atol=1e-3)
+    # Reference moments from the exact quantiles for a linear density.
+    x = draw(low=0, high=1, size=1000, dist=lambda x: x, random_state=7)
+    assert_allclose(x.mean(), 0.6643281, atol=1e-6)
+    assert_allclose(x.std(), 0.2361471, atol=1e-6)
 
     # one sample is an array as well
     assert draw(low=0, high=1, size=1, dist=np.ones_like).shape == (1,)

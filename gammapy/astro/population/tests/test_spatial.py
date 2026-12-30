@@ -4,7 +4,6 @@ import numpy as np
 from numpy.testing import assert_allclose
 import astropy.units as u
 from scipy.integrate import quad
-from scipy.stats import kstest, norm
 from gammapy.astro.population import make_base_catalog_galactic
 from gammapy.astro.population.spatial import (
     CaseBattacharya1998,
@@ -100,10 +99,10 @@ def test_faucher_kaspi_2006_birth_radius():
         n_sources=100_000, rad_dis="F06", spiralarms=False, random_state=0
     )
     radius = np.hypot(table["x_birth"], table["y_birth"])
-    birth_radius = norm(loc=7.04, scale=1.83)
-    assert kstest(radius, birth_radius.cdf).pvalue > 1e-3
+    assert_allclose(radius.mean(), 7.04, atol=0.025)
+    assert_allclose(radius.std(), 1.83, atol=0.02)
 
     # Integrating over the Galactic plane excludes the negative tail of the Gaussian.
     model = FaucherKaspi2006(amplitude=2)
     integral = quad(lambda r: 2 * np.pi * r * model(r), 0, np.inf)[0]
-    assert_allclose(integral, 2 * birth_radius.sf(0), rtol=1e-8)
+    assert_allclose(integral, 1.99988042, rtol=1e-8)

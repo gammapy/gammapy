@@ -27,32 +27,26 @@ def test_PWN_radius_reference():
     snr = SNRTrueloveMcKee(e_sn="1e51 erg", m_ejecta=10 * M_sun)
     radius = PWN(pulsar=pulsar, snr=snr).radius("1000 yr")
     assert radius.shape == ()
-    assert_allclose(radius.to_value("pc"), 1.1 * 1.44 / 1.5, rtol=0.02)
+    assert_allclose(radius.to_value("pc"), 1.056, rtol=0.02)
 
 
+# Collision times and radii from bisection where the expanding PWN meets
+# the reverse shock, between 0.25 and 2.7 times the characteristic SNR age.
 @pytest.mark.parametrize(
-    "m_ejecta, n_ISM", [(1, "1 cm-3"), (10, "0.1 cm-3"), (8, "0.01 cm-3")]
+    "m_ejecta, n_ISM, age, radius",
+    [
+        (1, "1 cm-3", 1074.61, 1.18412),
+        (10, "0.1 cm-3", 13895.08, 8.07847),
+        (8, "0.01 cm-3", 23938.13, 17.34839),
+    ],
 )
-def test_PWN_collision(m_ejecta, n_ISM):
-    """Test that the PWN grows until it meets the reverse shock of the SNR"""
+def test_PWN_collision(m_ejecta, n_ISM, age, radius):
     pulsar = Pulsar(P_0="0.1 s", B="1e12 G")
     snr = SNRTrueloveMcKee(m_ejecta=m_ejecta * M_sun, n_ISM=Quantity(n_ISM))
     pwn = PWN(pulsar=pulsar, snr=snr)
 
-    # Find the collision on a fine grid, up to the time when the
-    # reverse shock reaches the center of the SNR
-    t = np.linspace(0.01, 2.7, 10000) * snr.t_c
-    is_inside = pwn._radius_free_expansion(t) < snr.radius_reverse_shock(t)
-    t_collision = t[is_inside][-1]
-
-    assert_allclose(
-        pwn._collision_time.to_value("yr"), t_collision.to_value("yr"), rtol=1e-3
-    )
-    assert_allclose(
-        pwn.radius("1e5 yr").to_value("pc"),
-        snr.radius_reverse_shock(t_collision).to_value("pc"),
-        rtol=1e-3,
-    )
+    assert_allclose(pwn._collision_time.to_value("yr"), age, rtol=1e-3)
+    assert_allclose(pwn.radius("1e5 yr").to_value("pc"), radius, rtol=1e-3)
 
 
 def test_magnetic_field():

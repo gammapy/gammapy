@@ -463,7 +463,7 @@ def add_observed_parameters(table, obs_pos=None):
     # Compute projected velocity
     v_glon, v_glat = astrometry.velocity_glon_glat(x, y, z, vx, vy, vz, obs_pos=obs_pos)
 
-    coordinate = SkyCoord(glon, glat, unit="deg", frame="galactic").transform_to("icrs")
+    coordinate = SkyCoord(glon, glat, frame="galactic").icrs
     ra, dec = coordinate.ra.deg, coordinate.dec.deg
 
     # Add columns to table

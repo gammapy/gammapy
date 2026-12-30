@@ -13,7 +13,7 @@ __all__ = [
     "velocity_glon_glat",
 ]
 
-# TODO: replace this with the default from the Galactocentric frame in astropy.coordinates
+# Use the solar position from Faucher-Giguère and Kaspi (2006), Section 3.1.
 D_SUN_TO_GALACTIC_CENTER = Quantity(8.5, "kpc")
 """Default assumed distance from the Sun to the Galactic center (`~astropy.units.Quantity`)"""
 
@@ -100,12 +100,12 @@ def velocity_glon_glat(x, y, z, vx, vy, vz, obs_pos=None):
         Projected velocity in Galactic sky coordinates.
     """
     x, y_prime, z = _relative_position(x, y, z, obs_pos)
-    d = np.sqrt(x**2 + y_prime**2 + z**2)
-    r = np.sqrt(x**2 + y_prime**2)
+    r2 = x**2 + y_prime**2
+    d = np.sqrt(r2 + z**2)
 
-    v_glon = (y_prime * vx + x * vy) / r**2
+    v_glon = (y_prime * vx + x * vy) / r2
     v_radial = (x * vx - y_prime * vy + z * vz) / d
-    v_glat = (vz - v_radial * z / d) / r
+    v_glat = (vz - v_radial * z / d) / np.sqrt(r2)
     return v_glon * Unit("rad"), v_glat * Unit("rad")
 
 

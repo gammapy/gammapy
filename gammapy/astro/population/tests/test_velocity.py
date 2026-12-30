@@ -30,9 +30,6 @@ def test_velocity_model(case):
     y = model(case["x"])
     assert_allclose(y, case["y"], rtol=1e-5)
 
-
-@pytest.mark.parametrize("case", test_cases, ids=lambda _: _["class"].__name__)
-def test_velocity_model_amplitude(case):
-    model = case["class"](amplitude=3)
+    model.amplitude = 3
     integral = quad(model, 0, np.inf)[0]
     assert_allclose(integral, 3, rtol=1e-6)

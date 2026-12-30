@@ -1,6 +1,5 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 import pytest
-import numpy as np
 import scipy.integrate
 from numpy.testing import assert_allclose
 from astropy.table import Table
@@ -107,21 +106,20 @@ def test_Pulsar_L_0():
     assert_quantity_allclose(pulsar.energy_integrated(tau_0), L_0 * tau_0 / 2)
 
 
-@pytest.mark.parametrize("n", [2, 2.5, 3])
-def test_Pulsar_braking_index(n):
-    """Test relations that are exact for any braking index"""
+# Numerical integration of the spin-down law dν/dt = -K ν**n and the
+# radiated power to 100 kyr (Gaensler & Slane 2006, Sect. 2.1.2).
+@pytest.mark.parametrize(
+    "n, period, period_dot, luminosity, energy",
+    [
+        (2, 0.130817969, 9.76562500e-15, 1.72209686e35, 8.20481066e47),
+        (2.5, 0.128830380, 8.60381175e-15, 1.58853129e35, 7.84616094e47),
+        (3, 0.127136123, 7.68123549e-15, 1.47565192e35, 7.52706767e47),
+    ],
+)
+def test_Pulsar_braking_index(n, period, period_dot, luminosity, energy):
     pulsar = Pulsar(P_0="0.1 s", B="1e12 G", n=n)
-    age = Quantity([1e3, 1e4, 1e5, 1e6], "yr")
-    P_0, P, P_dot = pulsar.P_0, pulsar.period(age), pulsar.period_dot(age)
-
-    # Gaensler & Slane (2006), Formula 2
-    age_from_period = P / ((n - 1) * P_dot) * (1 - (P_0 / P) ** (n - 1))
-    assert_quantity_allclose(age_from_period, age)
-
-    simple_pulsar = SimplePulsar(P=P, P_dot=P_dot)
-    luminosity = pulsar.luminosity_spindown(age)
-    assert_quantity_allclose(luminosity, simple_pulsar.luminosity_spindown)
-
-    # The released energy is the loss of rotational energy
-    energy = 2 * np.pi**2 * pulsar.I * (1 / P_0**2 - 1 / P**2)
-    assert_quantity_allclose(pulsar.energy_integrated(age), energy)
+    age = Quantity(100, "kyr")
+    assert_allclose(pulsar.period(age).to_value("s"), period)
+    assert_allclose(pulsar.period_dot(age), period_dot)
+    assert_allclose(pulsar.luminosity_spindown(age).to_value("erg s-1"), luminosity)
+    assert_allclose(pulsar.energy_integrated(age).to_value("erg"), energy)

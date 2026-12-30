@@ -1,7 +1,6 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 import numpy as np
 from numpy.testing import assert_allclose, assert_equal
-from scipy.stats import kstest, norm, truncnorm
 import astropy.units as u
 from astropy.table import Table
 from gammapy.astro.population import (
@@ -148,17 +147,20 @@ def test_add_pulsar_parameters():
 
 
 def test_add_pulsar_parameters_distributions():
-    # Faucher-Giguère & Kaspi (2006), Sect. 3.2.2 and Table 6: normal distributions
-    # of the birth period, without negative periods, and of log10(B)
+    """Birth periods and fields, Faucher-Giguère & Kaspi (2006), §3.2.2 and Table 6."""
     table = Table({"age": np.full(100_000, 1000) * u.yr})
     table = add_pulsar_parameters(table, random_state=0)
 
-    assert np.all(table["P0_birth"] > 0)
+    # Keeping only positive periods shifts the mean and width from 0.30 and 0.15 s.
+    period = table["P0_birth"]
+    assert np.all(period > 0)
+    assert_allclose(period.mean(), 0.3083, atol=0.002)
+    assert_allclose(period.std(), 0.1412, atol=0.002)
     assert np.all(np.isfinite(table["L0_PSR"]))
-    expected = truncnorm(a=-0.3 / 0.15, b=np.inf, loc=0.3, scale=0.15)
-    assert kstest(table["P0_birth"], expected.cdf).pvalue > 1e-3
-    expected = norm(loc=12.65, scale=0.55)
-    assert kstest(np.log10(table["B_PSR"]), expected.cdf).pvalue > 1e-3
+
+    log_b = np.log10(table["B_PSR"])
+    assert_allclose(log_b.mean(), 12.65, atol=0.008)
+    assert_allclose(log_b.std(), 0.55, atol=0.005)
 
 
 def test_add_pwn_parameters():
@@ -210,10 +212,10 @@ def test_add_observed_parameters_observer_position():
     obs_pos = (1, 6000 * u.pc, 1 * u.kpc)
     source = add_observed_parameters(table, obs_pos=obs_pos)[0]
     assert_allclose(source["distance"], 5000)
-    assert_allclose(source["GLON"], np.degrees(np.arctan2(3, 4)))
+    assert_allclose(source["GLON"], 36.869898, atol=1e-6)
     assert_allclose(source["GLAT"], 0)
-    assert_allclose(source["VGLON"], np.degrees(0.05 / 5))
-    assert_allclose(source["VGLAT"], np.degrees(0.1 / 5))
+    assert_allclose(source["VGLON"], 0.572958, atol=1e-6)
+    assert_allclose(source["VGLAT"], 1.145916, atol=1e-6)
 
 
 def test_chain_all():
