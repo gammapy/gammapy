@@ -218,19 +218,20 @@ class FaucherKaspi2006(Fittable1DModel):
 
     Formula (B3) in [1]_ is a Gaussian for the probability density of the birth
     radius. The surface density is this Gaussian divided by :math:`2 \pi r` and
-    diverges at ``r = 0``.
+    diverges at ``r = 0``. For radii in kpc the surface density is in
+    :math:`\mathrm{kpc}^{-2}`.
 
     The authors derived it for `~gammapy.astro.population.YusifovKucuk2004` as the
     evolved distribution, but their optimal model uses the latter for the birth radii.
 
     Parameters
     ----------
-    amplitude : float
-        Value of the integral over the Galactic plane.
-    r_0 : float
-        Peak of the distribution of the birth radius (kpc).
-    sigma : float
-        Width of the distribution of the birth radius (kpc).
+    amplitude : float, optional
+        Dimensionless scale factor of the radial Gaussian. Default is 1.
+    r_0 : float, optional
+        Peak of the birth radius distribution in kpc. Default is 7.04.
+    sigma : float, optional
+        Standard deviation of the birth radius in kpc. Default is 1.83.
 
     See Also
     --------
@@ -456,7 +457,8 @@ class FaucherSpiral(LogSpiral):
         """
         random_state = get_random_state(random_state)
 
-        dr = Quantity(abs(random_state.normal(0, amount * radius, radius.size)), "kpc")
+        scale = amount * radius.to_value("kpc")
+        dr = Quantity(abs(random_state.normal(0, scale, radius.size)), "kpc")
         dtheta = Quantity(random_state.uniform(0, 2 * np.pi, radius.size), "rad")
         x, y = cartesian(radius, theta)
         dx, dy = cartesian(dr, dtheta)
@@ -503,10 +505,10 @@ class FaucherSpiral(LogSpiral):
         Parameters
         ----------
         radius : `~astropy.units.Quantity`
-            Radius (kpc).
+            Galactocentric radius in any length unit.
         blur : bool, optional
             Spread the positions around the spiral arm. Default is True.
-        random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}
+        random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}, optional
             Defines random number generator initialisation.
             Passed to `~gammapy.utils.random.get_random_state`.
             Default is 'random-seed'.
@@ -514,7 +516,8 @@ class FaucherSpiral(LogSpiral):
         Returns
         -------
         radius, theta : `~astropy.units.Quantity`
-            Position in polar coordinates, blurred if ``blur`` is True.
+            Radius in the input unit (usually kpc) and azimuth in radians,
+            blurred if ``blur`` is True.
         spiralarm : `~numpy.ndarray`
             Name of the spiral arm.
         """

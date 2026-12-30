@@ -169,7 +169,7 @@ def make_base_catalog_galactic(
     n_ISM : `~astropy.units.Quantity`, optional
         Density of the interstellar medium.
         Default is "1 cm-3".
-    random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}
+    random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}, optional
         Defines random number generator initialisation.
         Default is "random-seed".
         Passed to `~gammapy.utils.random.get_random_state`.
@@ -319,7 +319,7 @@ def add_pulsar_parameters(
     Parameters
     ----------
     table : `~astropy.table.Table`
-        Table that requires at least the column "age" to be defined.
+        Table with an "age" column in years or another unit of time.
     B_mean : float, optional
         The mean of log10(B / Gauss). Default is 12.65.
     B_stdv : float, optional
@@ -328,15 +328,18 @@ def add_pulsar_parameters(
         The mean of the birth period. Default is 0.3 (seconds).
     P_stdv : float, optional
         The standard deviation of the birth period. Default is 0.15 (seconds).
-    random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}
+    random_state : {int, 'random-seed', 'global-rng', `~numpy.random.RandomState`}, optional
         Defines random number generator initialisation.
         Passed to `~gammapy.utils.random.get_random_state`.
+        Default is "random-seed".
 
     Returns
     -------
     table : `~astropy.table.Table`
-        Table with the additional columns "P0", "P1", "P0_birth", "P1_birth",
-        "CharAge", "Tau0", "L_PSR", "L0_PSR" and "B_PSR".
+        Input table with periods "P0" and "P0_birth" (s), period derivatives
+        "P1" and "P1_birth" (dimensionless), characteristic age "CharAge"
+        and spin-down timescale "Tau0" (yr), luminosities "L_PSR" and
+        "L0_PSR" (erg/s) and magnetic field "B_PSR" (G).
 
     References
     ----------

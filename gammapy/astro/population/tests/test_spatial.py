@@ -81,6 +81,18 @@ def test_faucher_spiral_tangents(spiralarm, tangents):
     assert_allclose([glon.min() + 360, glon.max()], tangents, atol=0.5)
 
 
+@pytest.mark.parametrize("radius", [7 * u.kpc, [3, 7, 10] * u.kpc])
+def test_faucher_spiral_blur_units(radius):
+    spiral = FaucherSpiral()
+    r_kpc, theta_kpc, arms_kpc = spiral(radius, random_state=0)
+    r_pc, theta_pc, arms_pc = spiral(radius.to("pc"), random_state=0)
+
+    assert r_pc.unit == u.pc
+    assert_allclose(r_pc.to_value("kpc"), r_kpc.to_value("kpc"))
+    assert_allclose(theta_pc.to_value("rad"), theta_kpc.to_value("rad"))
+    np.testing.assert_array_equal(arms_pc, arms_kpc)
+
+
 def test_faucher_kaspi_2006_birth_radius():
     # Faucher-Giguère & Kaspi (2006), formula (B3): the birth radius follows a
     # normal distribution with mean 7.04 kpc and standard deviation 1.83 kpc
@@ -88,9 +100,10 @@ def test_faucher_kaspi_2006_birth_radius():
         n_sources=100_000, rad_dis="F06", spiralarms=False, random_state=0
     )
     radius = np.hypot(table["x_birth"], table["y_birth"])
-    assert kstest(radius, norm(loc=7.04, scale=1.83).cdf).pvalue > 1e-3
+    birth_radius = norm(loc=7.04, scale=1.83)
+    assert kstest(radius, birth_radius.cdf).pvalue > 1e-3
 
-    # The integral over the Galactic plane is the amplitude
+    # Integrating over the Galactic plane excludes the negative tail of the Gaussian.
     model = FaucherKaspi2006(amplitude=2)
     integral = quad(lambda r: 2 * np.pi * r * model(r), 0, np.inf)[0]
-    assert_allclose(integral, 2, rtol=1e-4)
+    assert_allclose(integral, 2 * birth_radius.sf(0), rtol=1e-8)

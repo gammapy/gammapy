@@ -19,16 +19,29 @@ class SNR:
 
     Parameters
     ----------
-    e_sn : `~astropy.units.Quantity`
-        SNR energy (erg), equal to the SN energy after neutrino losses.
-    theta : `~astropy.units.Quantity`
-        Fraction of E_SN that goes into cosmic rays.
-    n_ISM : `~astropy.units.Quantity`
-        ISM number density (cm^-3).
-    m_ejecta : `~astropy.units.Quantity`
-        Ejecta mass (g).
-    t_stop : `~astropy.units.Quantity`
-        Post-shock temperature where gamma-ray emission stops.
+    e_sn : `~astropy.units.Quantity`, optional
+        Supernova energy after neutrino losses. Default is 1e51 erg.
+    theta : `~astropy.units.Quantity`, optional
+        Fraction of the energy that goes into cosmic rays. Default is 0.1.
+    n_ISM : `~astropy.units.Quantity`, optional
+        Number density of the interstellar medium. Default is 1 cm^-3.
+    m_ejecta : `~astropy.units.Quantity`, optional
+        Ejecta mass. Default is one solar mass.
+    t_stop : `~astropy.units.Quantity`, optional
+        Post-shock temperature at which gamma-ray emission stops.
+        Default is 1e6 K.
+    age : `~astropy.units.Quantity`, optional
+        Age of the remnant in years. Default is None.
+    morphology : str, optional
+        Morphology of the remnant. Default is "Shell2D".
+    spectral_index : float, optional
+        Photon index used to compute the gamma-ray luminosity. Default is 2.1.
+
+    Notes
+    -----
+    ``e_sn``, ``age``, ``t`` and ``energy_min`` also accept strings with units
+    or bare numbers. Numbers are interpreted in erg for ``e_sn``, years for
+    ``age`` and ``t``, and TeV for ``energy_min``.
     """
 
     def __init__(
@@ -128,7 +141,7 @@ class SNR:
         r"""Gamma-ray luminosity above ``energy_min`` at age ``t``.
 
         The luminosity is assumed constant in a given age interval and zero
-        before and after. The assumed spectral index is 2.1.
+        before and after. The default spectral index is 2.1.
 
         The gamma-ray luminosity above 1 TeV is given by:
 

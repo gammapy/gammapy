@@ -74,22 +74,29 @@ class Pulsar:
 
     Parameters
     ----------
-    P_0 : float
-        Period at birth.
-    B : `~astropy.units.Quantity`
-        Equatorial surface magnetic field strength at birth (Gauss).
-    n : float
-        Spin-down braking index.
-    I : float
-        Moment of inertia.
-    R : float
-        Radius.
+    P_0 : `~astropy.units.Quantity`, optional
+        Period at birth. Default is 0.1 s.
+    B : `~astropy.units.Quantity`, optional
+        Equatorial surface magnetic field at birth. Default is 1e10 G.
+    n : float, optional
+        Spin-down braking index. Default is 3.
+    I : `~astropy.units.Quantity`, optional
+        Moment of inertia. Default is 1e45 g cm2.
+    R : `~astropy.units.Quantity`, optional
+        Radius of the pulsar. Default is 1e6 cm.
     age : `~astropy.units.Quantity`, optional
-        Age of the pulsar.
+        Age of the pulsar in years. Default is None.
     L_0 : `~astropy.units.Quantity`, optional
-        Spin-down luminosity at birth (erg s^-1). By default, it is computed
-        from ``P_0``, ``B`` and ``I``. A given value does not change the period
-        or ``tau_0``.
+        Spin-down luminosity at birth in erg/s. Default is None, in which
+        case it is computed from ``P_0``, ``B`` and ``I``. A given value does
+        not change the period or ``tau_0``.
+
+    Notes
+    -----
+    ``P_0``, ``B``, ``age``, ``L_0`` and the time argument ``t`` also accept
+    strings with units or bare numbers. Numbers are interpreted in seconds
+    for ``P_0``, gauss for ``B``, years for ``age`` and ``t``, and erg/s for
+    ``L_0``. Pass ``I`` and ``R`` as quantities with explicit units.
     """
 
     def __init__(
@@ -121,7 +128,7 @@ class Pulsar:
             self.L_0 = Quantity(L_0, "erg s-1")
 
     def luminosity_spindown(self, t):
-        r"""Spin down luminosity.
+        r"""Spin-down luminosity.
 
         .. math::
             \dot{L}(t) = \dot{L}_0 \left(1 + \frac{t}{\tau_0}\right)^{-\frac{n + 1}{n - 1}}
@@ -129,7 +136,12 @@ class Pulsar:
         Parameters
         ----------
         t : `~astropy.units.Quantity`
-            Time after birth of the pulsar.
+            Time since birth in years.
+
+        Returns
+        -------
+        luminosity : `~astropy.units.Quantity`
+            Spin-down luminosity at age ``t`` (equivalent to erg/s).
         """
         t = Quantity(t, "yr")
         return self.L_0 * (1 + (t / self.tau_0)) ** self.beta
@@ -146,7 +158,12 @@ class Pulsar:
         Parameters
         ----------
         t : `~astropy.units.Quantity`
-            Time after birth of the pulsar.
+            Time since birth in years.
+
+        Returns
+        -------
+        energy : `~astropy.units.Quantity`
+            Energy released since birth (equivalent to erg).
         """
         t = Quantity(t, "yr")
         energy_max = self.L_0 * self.tau_0 * (self.n - 1) / 2
@@ -162,7 +179,12 @@ class Pulsar:
         Parameters
         ----------
         t : `~astropy.units.Quantity`
-            Time after birth of the pulsar.
+            Time since birth in years.
+
+        Returns
+        -------
+        period : `~astropy.units.Quantity`
+            Rotation period in seconds.
         """
         t = Quantity(t, "yr")
         return self.P_0 * (1 + (t / self.tau_0)) ** (1.0 / (self.n - 1))
@@ -180,7 +202,12 @@ class Pulsar:
         Parameters
         ----------
         t : `~astropy.units.Quantity`
-            Time after birth of the pulsar.
+            Time since birth in years.
+
+        Returns
+        -------
+        period_dot : `~astropy.units.Quantity`
+            Rate of change of the period (dimensionless, in s/s).
         """
         t = Quantity(t, "yr")
         exponent = (2 - self.n) / (self.n - 1)
@@ -194,7 +221,12 @@ class Pulsar:
         Parameters
         ----------
         t : `~astropy.units.Quantity`
-            Time after birth of the pulsar.
+            Time since birth in years.
+
+        Returns
+        -------
+        tau : `~astropy.units.Quantity`
+            Characteristic age in seconds.
         """
         t = Quantity(t, "yr")
         return self.period(t) / (2 * self.period_dot(t))
@@ -210,7 +242,12 @@ class Pulsar:
         Parameters
         ----------
         t : `~astropy.units.Quantity`
-            Time after birth of the pulsar.
+            Time since birth in years.
+
+        Returns
+        -------
+        field : `~astropy.units.Quantity`
+            Equatorial surface magnetic field in gauss.
         """
         t = Quantity(t, "yr")
         return B_CONST * np.sqrt(self.period(t) * self.period_dot(t))
