@@ -5,7 +5,7 @@ from numpy.testing import assert_allclose
 from astropy import units as u
 from astropy.coordinates import Angle, SkyCoord
 from regions import CircleSkyRegion, PointSkyRegion
-from gammapy.data import DataStore, EventList
+from gammapy.data import DataStore, EventList, ObservationFilter
 from gammapy.datasets import MapDataset, SpectrumDataset
 from gammapy.makers import MapDatasetMaker, PhaseBackgroundMaker, SpectrumDatasetMaker
 from gammapy.maps import MapAxis, RegionGeom, WcsGeom
@@ -172,3 +172,24 @@ def test_make_counts(phase_bkg_maker, pars, request):
         ],
         pars["p_out"],
     )
+
+
+@requires_data()
+def test_run_with_phase_filter_error(phase_bkg_maker):
+    datastore_cta = DataStore.from_dir("$GAMMAPY_DATA/cta-1dc/index/gps")
+    obs = datastore_cta.obs(111630)
+    obs.obs_filter = ObservationFilter(
+        event_filters=[
+            {"type": "custom", "opts": dict(parameter="PHASE", values=(0.2, 0.8))}
+        ]
+    )
+
+    e_reco = MapAxis.from_edges(np.logspace(0, 2, 5) * u.TeV, name="energy")
+    e_true = MapAxis.from_edges(np.logspace(-0.5, 2, 11) * u.TeV, name="energy_true")
+    region = CircleSkyRegion(POS_VELA, Angle(0.2, "deg"))
+    geom = RegionGeom.create(region=region, axes=[e_reco])
+    dataset_empty = SpectrumDataset.create(geom=geom, energy_axis_true=e_true)
+    dataset = SpectrumDatasetMaker().run(dataset_empty, obs)
+
+    with pytest.raises(ValueError, match="must not have a phase event filter"):
+        phase_bkg_maker.run(dataset, obs)

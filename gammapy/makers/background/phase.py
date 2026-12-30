@@ -39,6 +39,24 @@ class PhaseBackgroundMaker(Maker):
         s += f"\nPhase column name : {self.phase_column_name}"
         return s
 
+    def _check_no_phase_filter(self, observation):
+        """Raise an error if the observation already filters its events in phase.
+
+        The on and off counts are selected here from all the phases, and the
+        exposure must cover the whole observation time: a phase event filter of
+        the observation would cut the off phases and reduce the exposure.
+        """
+        obs_filter = getattr(observation, "obs_filter", None)
+        event_filters = obs_filter.event_filters if obs_filter is not None else []
+        names = {"PHASE", self.phase_column_name}
+        for f in event_filters:
+            if f.get("opts", {}).get("parameter") in names:
+                raise ValueError(
+                    "PhaseBackgroundMaker selects the on and off phases itself: the "
+                    "observation must not have a phase event filter "
+                    f"({f['opts']}). Remove it from the observation filter."
+                )
+
     @staticmethod
     def _make_counts(dataset, observation, phases, phase_column_name):
         event_lists = []
@@ -110,6 +128,7 @@ class PhaseBackgroundMaker(Maker):
         dataset_on_off : `SpectrumDatasetOnOff` or `MapDatasetOnOff`
             On off dataset.
         """
+        self._check_no_phase_filter(observation)
         counts_off = self.make_counts_off(dataset, observation)
         counts = self.make_counts(dataset, observation)
 

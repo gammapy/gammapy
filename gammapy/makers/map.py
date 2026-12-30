@@ -21,6 +21,18 @@ __all__ = ["MapDatasetMaker"]
 log = logging.getLogger(__name__)
 
 
+def _livetime_fraction(observation):
+    """Fraction of the observation time kept by the event filters of an observation.
+
+    It is 1 without ``PHASE`` event filter, and for an input without observation
+    filter, such as a `~gammapy.datasets.MapDataset`.
+    """
+    obs_filter = getattr(observation, "obs_filter", None)
+    if obs_filter is None:
+        return 1
+    return obs_filter.livetime_fraction
+
+
 class MapDatasetMaker(Maker):
     """Make binned maps for a single IACT observation.
 
@@ -175,9 +187,16 @@ class MapDatasetMaker(Maker):
         exposure : `~gammapy.maps.Map`
             Exposure map.
         """
+        # The event filters (e.g. on the pulsar phase) keep only a fraction of the
+        # observation time. It is included in the livetime of the IRF path below.
+        livetime_fraction = _livetime_fraction(observation)
+
         if getattr(observation, "exposure", None):
-            return observation.exposure.interp_to_geom(
-                geom=geom,
+            return (
+                observation.exposure.interp_to_geom(
+                    geom=geom,
+                )
+                * livetime_fraction
             )
         with u.add_enabled_units([u.def_unit("transit", u.sday)]):
             if isinstance(observation.aeff, Map):
@@ -197,7 +216,11 @@ class MapDatasetMaker(Maker):
                     raise u.UnitsError(
                         f"Effective area unit {observation.aeff.unit} is not supported"
                     )
-                return observation.aeff.interp_to_geom(geom=geom) * factor
+                return (
+                    observation.aeff.interp_to_geom(geom=geom)
+                    * factor
+                    * livetime_fraction
+                )
 
         return MapDatasetMaker.make_exposure_irf(geom, observation, use_region_center)
 
@@ -275,11 +298,17 @@ class MapDatasetMaker(Maker):
             Background map.
         """
         bkg = observation.bkg
+        # The background rate is per observation time, without dead-time
+        # correction (GADF). The event filters (e.g. on the pulsar phase) keep only
+        # a fraction of this time, as for the exposure.
+        livetime_fraction = _livetime_fraction(observation)
 
         with u.add_enabled_units([u.def_unit("transit", u.sday)]):
             if isinstance(bkg, Map):
                 if not bkg.unit or bkg.unit.is_equivalent(u.Unit("")):
-                    return bkg.interp_to_geom(geom=geom, preserve_counts=True)
+                    bkg = bkg.interp_to_geom(geom=geom, preserve_counts=True)
+                    bkg.quantity *= livetime_fraction
+                    return bkg
                 elif bkg.unit.is_equivalent(
                     u.Unit("TeV-1 sr-1")
                 ) or bkg.unit.is_equivalent(u.Unit("TeV-1 sr-1 transit-1")):
@@ -295,6 +324,7 @@ class MapDatasetMaker(Maker):
                             bkg.quantity *= observation.gti.time_sum.to("transit")
                         else:
                             bkg.quantity *= observation.gti.time_sum
+                    bkg.quantity *= livetime_fraction
                     return bkg
                 else:
                     raise u.UnitsError(
@@ -337,7 +367,7 @@ class MapDatasetMaker(Maker):
             geom = geom.upsample(factor=oversampling, axis_name="energy")
 
         bkg_map = integrate_project_irf_on_geom(geom, bkg, fov_frame, use_region_center)
-        bkg_map *= ontime
+        bkg_map *= ontime * livetime_fraction
 
         if oversampling is not None:
             bkg_map = bkg_map.downsample(factor=oversampling, axis_name="energy")
