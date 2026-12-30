@@ -128,12 +128,9 @@ class TestSourceCatalogObjectHGPS:
         assert_allclose(energy_range.value, [0.21544346, 61.89658356])
 
     @staticmethod
-    @pytest.mark.parametrize(
-        ("name", "expected"),
-        [("HESS J1745-290", [0.2, 50]), ("HESS J1718-374", [0.22, 50])],
-    )
-    def test_energy_range_missing_bounds(cat, name, expected):
-        assert_quantity_allclose(cat[name].energy_range, expected * u.TeV)
+    def test_energy_range_missing_bounds(cat):
+        assert_quantity_allclose(cat["HESS J1745-290"].energy_range, [0.2, 50] * u.TeV)
+        assert_quantity_allclose(cat["HESS J1718-374"].energy_range, [0.22, 50] * u.TeV)
 
     @staticmethod
     def test_spectral_model_pl(cat):
