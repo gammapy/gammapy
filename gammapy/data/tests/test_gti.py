@@ -2,6 +2,7 @@
 import pytest
 from numpy.testing import assert_allclose
 import astropy.units as u
+from astropy.io import fits
 from astropy.table import QTable, Table
 from astropy.time import Time
 from gammapy.data import GTI
@@ -345,3 +346,72 @@ def test_gti_creation_metadata():
 
     hdu = gti.to_table_hdu(format="gadf")
     assert "MJDREFI" in hdu.header
+
+
+def test_gti_select_time_no_overlap():
+    t_ref = Time("2020-01-01T00:00:00")
+    gti = GTI.create(start=[0, 100] * u.s, stop=[50, 150] * u.s, reference_time=t_ref)
+
+    selected = gti.select_time([t_ref + 1000 * u.s, t_ref + 2000 * u.s])
+
+    assert len(selected.table) == 0
+    assert isinstance(selected.time_start, Time)
+    assert isinstance(selected.time_stop, Time)
+    assert_allclose(selected.time_sum.to_value("s"), 0)
+    assert len(selected.met_start) == 0
+    assert "Number of GTIs: 0" in str(selected)
+
+
+def test_gti_select_time_crop():
+    t_ref = Time("2020-01-01T00:00:00")
+    gti = GTI.create(start=[0, 100] * u.s, stop=[50, 150] * u.s, reference_time=t_ref)
+
+    selected = gti.select_time([t_ref + 10 * u.s, t_ref + 120 * u.s])
+
+    assert isinstance(selected.time_start, Time)
+    assert_allclose(selected.met_start.to_value("s"), [10, 100])
+    assert_allclose(selected.met_stop.to_value("s"), [50, 120])
+
+
+def test_gti_from_time_intervals_empty():
+    with pytest.raises(ValueError, match="time_intervals is empty"):
+        GTI.from_time_intervals([])
+
+
+def test_gti_read_empty_table(tmp_path, caplog):
+    t_ref = Time("2020-01-01T00:00:00")
+    gti = GTI.create(start=[] * u.s, stop=[] * u.s, reference_time=t_ref)
+    gti.write(tmp_path / "gti.fits")
+
+    with caplog.at_level("WARNING"):
+        gti_read = GTI.read(tmp_path / "gti.fits")
+
+    assert "has zero rows: the observation has no live time" in caplog.text
+    assert len(gti_read.table) == 0
+    assert_allclose(gti_read.time_sum.to_value("s"), 0)
+
+
+def test_gti_read_missing_hdu(tmp_path):
+    from gammapy.data.data_store import MissingRequiredHDU
+
+    fits.HDUList([fits.PrimaryHDU()]).writeto(tmp_path / "no_gti.fits")
+
+    with pytest.raises(MissingRequiredHDU, match="GTI HDU 'GTI' is required"):
+        GTI.read(tmp_path / "no_gti.fits")
+
+
+def test_gti_union_empty():
+    t_ref = Time("2020-01-01T00:00:00")
+    gti = GTI.create(start=[] * u.s, stop=[] * u.s, reference_time=t_ref)
+
+    union = gti.union()
+
+    assert len(union.table) == 0
+    assert_allclose(union.time_sum.to_value("s"), 0)
+    assert union.time_ref == t_ref
+
+
+def test_gti_table_validation_empty_not_time():
+    table = Table({"START": [], "STOP": []})
+    with pytest.raises(TypeError, match="Column START is not a Time object"):
+        GTI(table)

@@ -203,7 +203,15 @@ class Observation:
 
     @gti.setter
     def gti(self, value):
-        if self.gti is not None and self.events is not None:
+        from .data_store import MissingRequiredHDU
+
+        try:
+            current_gti = self.gti
+        except MissingRequiredHDU:
+            # the GTI HDU is missing from the file: setting it is the way to fix it
+            current_gti = None
+
+        if current_gti is not None and self.events is not None:
             raise ValueError(
                 "GTI cannot be redefined if events is not None. "
                 "Use `Observation.set_gti` instead."
@@ -387,12 +395,25 @@ class Observation:
     @property
     def tstart(self):
         """Observation start time as a `~astropy.time.Time` object."""
-        return self.gti.time_start[0]
+        return self._gti_not_empty.time_start[0]
 
     @property
     def tstop(self):
         """Observation stop time as a `~astropy.time.Time` object."""
-        return self.gti.time_stop[-1]
+        return self._gti_not_empty.time_stop[-1]
+
+    @property
+    def _gti_not_empty(self):
+        """GTI of the observation, with an error if it is missing or empty."""
+        gti = self.gti
+        if gti is None:
+            raise ValueError(f"Observation {self.obs_id} has no GTI.")
+        if len(gti.table) == 0:
+            raise ValueError(
+                f"The GTI of observation {self.obs_id} is empty: it has no start "
+                "and stop times and no live time."
+            )
+        return gti
 
     @property
     def tmid(self):

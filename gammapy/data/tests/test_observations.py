@@ -873,3 +873,38 @@ def test_observation_tstop_multiple_gti():
 
     assert obs.tstop == gti.time_stop[-1]
     assert obs.tstop != gti.time_stop[0]
+
+
+def test_observation_tstart_tstop_no_or_empty_gti():
+    obs = Observation(obs_id=1)
+    with pytest.raises(ValueError, match="Observation 1 has no GTI"):
+        obs.tstart
+
+    gti = GTI.create(start=[] * u.s, stop=[] * u.s)
+    obs = Observation(obs_id=2, gti=gti)
+    with pytest.raises(ValueError, match="GTI of observation 2 is empty"):
+        obs.tstart
+    with pytest.raises(ValueError, match="GTI of observation 2 is empty"):
+        obs.tstop
+    assert_allclose(obs.observation_time_duration.to_value("s"), 0)
+
+
+def test_observation_gti_hdu_missing(tmp_path):
+    from gammapy.data.data_store import MissingRequiredHDU
+
+    fits.HDUList([fits.PrimaryHDU()]).writeto(tmp_path / "no_gti.fits")
+    location = HDULocation(
+        hdu_class="gti",
+        file_dir=str(tmp_path),
+        file_name="no_gti.fits",
+        hdu_name="GTI",
+    )
+    obs = Observation(obs_id=3, gti=location)
+
+    with pytest.raises(MissingRequiredHDU, match="GTI HDU 'GTI' is required"):
+        obs.gti
+
+    # the missing GTI can be provided
+    gti = GTI.create(start=[0] * u.s, stop=[100] * u.s)
+    obs.gti = gti
+    assert obs.tstart == gti.time_start[0]

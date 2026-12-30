@@ -1,6 +1,7 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 import copy
 import html
+import logging
 import warnings
 from operator import le, lt
 import numpy as np
@@ -14,6 +15,8 @@ from gammapy.utils.time import TIME_REF_DEFAULT, time_ref_from_dict
 from .metadata import GTIMetaData
 
 __all__ = ["GTI"]
+
+log = logging.getLogger(__name__)
 
 
 class GTI:
@@ -93,9 +96,6 @@ class GTI:
         if not set(colnames).issubset(table.colnames):
             raise ValueError("GTI table not correctly defined.")
 
-        if len(table) == 0:
-            return table
-
         for name in colnames:
             if not isinstance(table[name], Time):
                 raise TypeError(f"Column {name} is not a Time object.")
@@ -156,8 +156,14 @@ class GTI:
         checksum : bool
             If True checks both DATASUM and CHECKSUM cards in the file headers. Default is False.
         """
+        from .data_store import MissingRequiredHDU
+
         filename = make_path(filename)
         with fits.open(str(make_path(filename)), memmap=False) as hdulist:
+            if hdu not in hdulist:
+                raise MissingRequiredHDU(
+                    f"The GTI HDU '{hdu}' is required but was not found in {filename}."
+                )
             gti_hdu = hdulist[hdu]
             if checksum:
                 if gti_hdu.verify_checksum() != 1:
@@ -183,6 +189,11 @@ class GTI:
             raise ValueError(f'Only the "gadf" format supported, got {format}')
 
         table = Table.read(table_hdu)
+        if len(table) == 0:
+            log.warning(
+                f"The GTI table of HDU '{table_hdu.name}' has zero rows: "
+                "the observation has no live time."
+            )
         time_ref = time_ref_from_dict(table.meta, format="mjd", scale="tt")
 
         # Check if TIMEUNIT keyword is present, otherwise assume seconds
@@ -235,6 +246,9 @@ class GTI:
         hdulist.writeto(make_path(filename), **kwargs)
 
     def __str__(self):
+        if len(self.table) == 0:
+            return "GTI info:\n- Number of GTIs: 0\n- Duration: 0.0 s\n"
+
         t_start_met = self.met_start[0]
         t_stop_met = self.met_stop[-1]
         t_start = self.time_start[0].fits
@@ -310,6 +324,11 @@ class GTI:
         gti : `GTI`
             GTI table.
         """
+        if len(time_intervals) == 0:
+            raise ValueError(
+                "time_intervals is empty: at least one time interval is required."
+            )
+
         start = Time([_[0] for _ in time_intervals])
         stop = Time([_[1] for _ in time_intervals])
 
@@ -349,12 +368,12 @@ class GTI:
 
         gti_within = self.table[mask]
 
-        # crop the GTIs
-        gti_within["START"] = np.clip(
-            gti_within["START"], interval_start, interval_stop
-        )
-
-        gti_within["STOP"] = np.clip(gti_within["STOP"], interval_start, interval_stop)
+        # crop the GTIs, keeping `~astropy.time.Time` columns (also when no GTI
+        # is selected)
+        start = gti_within["START"]
+        start[start < interval_start] = interval_start
+        stop = gti_within["STOP"]
+        stop[stop > interval_stop] = interval_stop
 
         return self.__class__(gti_within, reference_time=self.time_ref)
 
@@ -443,6 +462,9 @@ class GTI:
         """
         # Algorithm to merge overlapping intervals is well-known,
         # see e.g. https://stackoverflow.com/a/43600953/498873
+
+        if len(self.table) == 0:
+            return self.copy()
 
         table = self.table.copy()
         table.sort("START")
