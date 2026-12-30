@@ -2156,6 +2156,7 @@ class MapDataset(Dataset):
         """
 
         def filter_missing_maps(map_list):
+            """Filter list of keys to remove Map attributes that are None."""
             return [key for key in map_list if getattr(self, key) is not None]
 
         if axis_name not in [None, "energy", "energy_true"]:
