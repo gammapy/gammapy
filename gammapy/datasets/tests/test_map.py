@@ -709,6 +709,14 @@ def test_downsample_energy_true(geom):
         dataset.exposure.data.shape[2],
     )
     assert_allclose(np.mean(downsampled.exposure.data), np.mean(dataset.exposure.data))
+    assert (
+        downsampled.edisp.edisp_map.data.shape[0]
+        == dataset.edisp.edisp_map.data.shape[0] // factor
+    )
+    assert (
+        downsampled.psf.psf_map.data.shape[0]
+        == dataset.psf.psf_map.data.shape[0] // factor
+    )
 
     with pytest.raises(
         ValueError,

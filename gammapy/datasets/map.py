@@ -1112,6 +1112,45 @@ class MapDataset(Dataset):
         dataset.stack(self, nan_to_num=nan_to_num)
         return dataset
 
+    def _stack_exposure(self, other, nan_to_num):
+        """Stack exposure in place."""
+        if not (self.exposure and other.exposure):
+            return
+
+        mask_image = other.mask_safe_image
+        self.exposure.stack(other.exposure, weights=mask_image, nan_to_num=nan_to_num)
+
+        # TODO: check whether this can be improved e.g. handling this in GTI
+        livetime = other.exposure.meta.get("livetime")
+        if livetime is None or not np.any(mask_image):
+            return
+        current = self.exposure.meta.get("livetime", 0.0)
+        self.exposure.meta["livetime"] = current + livetime
+
+    def _stack_masks(self, other):
+        """Stack dataset masks in place."""
+        if self.mask_safe and other.mask_safe:
+            self.mask_safe.stack(other.mask_safe)
+
+        if self.mask_fit and other.mask_fit:
+            self.mask_fit.stack(other.mask_fit)
+        elif other.mask_fit:
+            self.mask_fit = other.mask_fit.copy()
+
+    def _stack_metadata_and_gti(self, other):
+        """Stack metadata and gti in place."""
+        if self.gti and other.gti:
+            self.gti.stack(other.gti)
+            self.gti = self.gti.union()
+
+        if self.meta_table and other.meta_table:
+            self.meta_table = hstack_columns(self.meta_table, other.meta_table)
+        elif other.meta_table:
+            self.meta_table = other.meta_table.copy()
+
+        if self.meta and other.meta:
+            self.meta.stack(other.meta)
+
     def stack(self, other, nan_to_num=True):
         r"""Stack another dataset in place. The original dataset is modified.
 
@@ -1168,19 +1207,7 @@ class MapDataset(Dataset):
                 other.counts, weights=other.mask_safe, nan_to_num=nan_to_num
             )
 
-        if self.exposure and other.exposure:
-            self.exposure.stack(
-                other.exposure, weights=other.mask_safe_image, nan_to_num=nan_to_num
-            )
-            # TODO: check whether this can be improved e.g. handling this in GTI
-
-            if "livetime" in other.exposure.meta and np.any(other.mask_safe_image):
-                if "livetime" in self.exposure.meta:
-                    self.exposure.meta["livetime"] += other.exposure.meta["livetime"]
-                else:
-                    self.exposure.meta["livetime"] = other.exposure.meta[
-                        "livetime"
-                    ].copy()
+        self._stack_exposure(other, nan_to_num)
 
         if self.stat_type == "cash":
             if self.background and other.background:
@@ -1198,25 +1225,9 @@ class MapDataset(Dataset):
         if self.edisp and other.edisp:
             self.edisp.stack(other.edisp, weights=other.mask_safe_edisp)
 
-        if self.mask_safe and other.mask_safe:
-            self.mask_safe.stack(other.mask_safe)
+        self._stack_masks(other)
 
-        if self.mask_fit and other.mask_fit:
-            self.mask_fit.stack(other.mask_fit)
-        elif other.mask_fit:
-            self.mask_fit = other.mask_fit.copy()
-
-        if self.gti and other.gti:
-            self.gti.stack(other.gti)
-            self.gti = self.gti.union()
-
-        if self.meta_table and other.meta_table:
-            self.meta_table = hstack_columns(self.meta_table, other.meta_table)
-        elif other.meta_table:
-            self.meta_table = other.meta_table.copy()
-
-        if self.meta and other.meta:
-            self.meta.stack(other.meta)
+        self._stack_metadata_and_gti(other)
 
     def residuals(self, method="diff", **kwargs):
         """Compute residuals map.
@@ -1799,27 +1810,8 @@ class MapDataset(Dataset):
         """Counts statistics of the dataset."""
         return CashCountsStatistic(self.counts, self.npred_background())
 
-    def info_dict(self, in_safe_data_range=True):
-        """Info dict with summary statistics, summed over energy.
-
-        Parameters
-        ----------
-        in_safe_data_range : bool
-            Whether to sum only in the safe energy range. Default is True.
-
-        Returns
-        -------
-        info_dict : dict
-            Dictionary with summary info.
-        """
-        info = {}
-        info["name"] = self.name
-
-        if self.mask_safe and in_safe_data_range:
-            mask = self.mask_safe.data.astype(bool)
-        else:
-            mask = slice(None)
-
+    def _info_dict_counts(self, mask):
+        """Counts and background related summary quantities."""
         counts = 0
         background, excess, sqrt_ts = np.nan, np.nan, np.nan
 
@@ -1832,22 +1824,22 @@ class MapDataset(Dataset):
                 excess = summed_stat.n_sig
                 sqrt_ts = summed_stat.sqrt_ts
 
-        info["counts"] = int(counts)
-        info["excess"] = float(excess)
-        info["sqrt_ts"] = sqrt_ts
-        info["background"] = float(background)
+        return {
+            "counts": int(counts),
+            "excess": float(excess),
+            "sqrt_ts": sqrt_ts,
+            "background": float(background),
+        }
 
+    def _info_dict_npred(self, mask, background):
+        """Predicted counts summary quantities."""
         npred = np.nan
         if self.models or not np.isnan(background):
             npred = self.npred().data[mask].sum()
 
-        info["npred"] = float(npred)
-
         npred_background = np.nan
         if self.background:
             npred_background = self.npred_background().data[mask].sum()
-
-        info["npred_background"] = float(npred_background)
 
         npred_signal = np.nan
         if self.models and (
@@ -1855,8 +1847,14 @@ class MapDataset(Dataset):
         ):
             npred_signal = self.npred_signal().data[mask].sum()
 
-        info["npred_signal"] = float(npred_signal)
+        return {
+            "npred": float(npred),
+            "npred_background": float(npred_background),
+            "npred_signal": float(npred_signal),
+        }
 
+    def _info_dict_exposure(self):
+        """Exposure related summary quantities."""
         exposure_min = np.nan * u.Unit("cm s")
         exposure_max = np.nan * u.Unit("cm s")
         livetime = np.nan * u.s
@@ -1875,9 +1873,55 @@ class MapDataset(Dataset):
             exposure_max = np.max(self.exposure.quantity[mask_exposure])
             livetime = self.exposure.meta.get("livetime", np.nan * u.s).copy()
 
-        info["exposure_min"] = exposure_min.item()
-        info["exposure_max"] = exposure_max.item()
-        info["livetime"] = livetime
+        return {
+            "exposure_min": exposure_min.item(),
+            "exposure_max": exposure_max.item(),
+            "livetime": livetime,
+        }
+
+    def _info_dict_stat(self):
+        """Number of bins and fit statistic summary quantities."""
+        n_bins = 0
+        if self.counts is not None:
+            n_bins = self.counts.data.size
+
+        n_fit_bins = 0
+        if self.mask is not None:
+            n_fit_bins = np.sum(self.mask.data)
+
+        stat_sum = np.nan
+        if self.counts is not None and self.models is not None:
+            stat_sum = self.stat_sum_likelihood()
+
+        return {
+            "n_bins": int(n_bins),
+            "n_fit_bins": int(n_fit_bins),
+            "stat_type": self.stat_type,
+            "stat_sum": float(stat_sum),
+        }
+
+    def info_dict(self, in_safe_data_range=True):
+        """Info dict with summary statistics, summed over energy.
+
+        Parameters
+        ----------
+        in_safe_data_range : bool
+            Whether to sum only in the safe energy range. Default is True.
+
+        Returns
+        -------
+        info_dict : dict
+            Dictionary with summary info.
+        """
+        if self.mask_safe and in_safe_data_range:
+            mask = self.mask_safe.data.astype(bool)
+        else:
+            mask = slice(None)
+
+        info = {"name": self.name}
+        info.update(self._info_dict_counts(mask))
+        info.update(self._info_dict_npred(mask, info["background"]))
+        info.update(self._info_dict_exposure())
 
         ontime = u.Quantity(np.nan, "s")
         if self.gti:
@@ -1889,25 +1933,7 @@ class MapDataset(Dataset):
         info["background_rate"] = info["background"] / info["livetime"]
         info["excess_rate"] = info["excess"] / info["livetime"]
 
-        # data section
-        n_bins = 0
-        if self.counts is not None:
-            n_bins = self.counts.data.size
-        info["n_bins"] = int(n_bins)
-
-        n_fit_bins = 0
-        if self.mask is not None:
-            n_fit_bins = np.sum(self.mask.data)
-
-        info["n_fit_bins"] = int(n_fit_bins)
-        info["stat_type"] = self.stat_type
-
-        stat_sum = np.nan
-        if self.counts is not None and self.models is not None:
-            stat_sum = self.stat_sum_likelihood()
-
-        info["stat_sum"] = float(stat_sum)
-
+        info.update(self._info_dict_stat())
         return info
 
     def to_spectrum_dataset(self, on_region, containment_correction=False, name=None):
@@ -2107,8 +2133,22 @@ class MapDataset(Dataset):
     def downsample(self, factor, axis_name=None, name=None):
         """Downsample map dataset.
 
+        If `axis_name` is `None`, downsampling is applied to all maps on both spatial axes.
+        The spatial dimensions must be a multiplier of `factor` along both axes.
         The `~gammapy.irf.PSFMap` and `~gammapy.irf.EDispKernelMap` spatial axes are\
         not downsampled, as they follow a separate spatial geometry.
+
+        If  `axis_name == 'energy'`, downsampling is applied along the reconstructed
+        energy axis of data maps. `counts`, `background` and both `mask_safe` and `mask_fit` are
+        downsampled. If `edisp` is a `~gammapy.irf.EDispKernelMap`, it will be
+        downsampled along the `'energy'` axis. The size of the `'energy'` axis
+        must be a multiplier of `factor`.
+
+        If  `axis_name == 'energy_true'`, downsampling is applied along the true
+        energy axis of IRF maps. `exposure`, `edisp` and `psf` will be
+        downsampled along their `'energy_true'` axis. The size of the axis
+        must be a multiplier of `factor`.
+
 
         Parameters
         ----------
@@ -2125,82 +2165,62 @@ class MapDataset(Dataset):
         dataset : `~gammapy.datasets.MapDataset` or `~gammapy.datasets.SpectrumDataset`
             Downsampled map dataset.
         """
+
+        def filter_missing_maps(map_list):
+            """Filter list of keys to remove Map attributes that are None."""
+            return [key for key in map_list if getattr(self, key) is not None]
+
         if axis_name not in [None, "energy", "energy_true"]:
             raise ValueError(
                 f"Invalid 'axis_name': {axis_name}. "
                 "Possible options are: 'energy', 'energy_true', or None."
             )
 
-        name = make_name(name)
+        downsample_options = {
+            "counts": {"preserve_counts": True, "weights": self.mask_safe},
+            "background": {"preserve_counts": True, "weights": self.mask_safe},
+            "exposure": {"preserve_counts": False},
+            "edisp": {},
+            "psf": {},
+            "mask_safe": {"preserve_counts": False},
+            "mask_fit": {"preserve_counts": False},
+        }
 
-        kwargs = {"gti": self.gti, "name": name, "meta_table": self.meta_table}
+        energy_maps = filter_missing_maps(
+            ["counts", "background", "mask_safe", "mask_fit"]
+        )
+        energy_true_maps = filter_missing_maps(["exposure"])
+        irf_maps = filter_missing_maps(["edisp", "psf"])
 
-        if self.counts is not None:
-            if axis_name in [None, "energy"]:
-                kwargs["counts"] = self.counts.downsample(
-                    factor=factor,
-                    preserve_counts=True,
-                    axis_name=axis_name,
-                    weights=self.mask_safe,
-                )
-            else:
-                kwargs["counts"] = self.counts.copy()
+        if self.stat_type not in ["cash", "cstat"] and "background" in energy_maps:
+            energy_maps.remove("background")
 
-        if self.exposure is not None:
-            if axis_name in [None, "energy_true"]:
-                kwargs["exposure"] = self.exposure.downsample(
-                    factor=factor, preserve_counts=False, axis_name=axis_name
-                )
-            else:
-                kwargs["exposure"] = self.exposure.copy()
+        all_maps = energy_maps + energy_true_maps + irf_maps
 
-        if self.background is not None and self.stat_type == "cash":
-            if axis_name in [None, "energy"]:
-                kwargs["background"] = self.background.downsample(
-                    factor=factor,
-                    preserve_counts=True,
-                    axis_name=axis_name,
-                    weights=self.mask_safe,
-                )
-            else:
-                kwargs["background"] = self.background.copy()
+        if axis_name is None:
+            downsample_maps = energy_maps + energy_true_maps
+        elif axis_name == "energy":
+            downsample_maps = energy_maps
+            if isinstance(self.edisp, EDispKernelMap):
+                downsample_maps = energy_maps + ["edisp"]
+                downsample_options["edisp"] = {"weights": self.mask_safe_edisp}
+        elif axis_name == "energy_true":
+            downsample_maps = energy_true_maps + irf_maps
 
-        if self.edisp is not None:
-            if (
-                axis_name in ["energy", "energy_true"]
-                and axis_name in self.edisp.downsample_axes
-            ):
-                edisp_weights = None
-                if axis_name == "energy":
-                    edisp_weights = self.mask_safe_edisp
+        copy_maps = [key for key in all_maps if key not in downsample_maps]
 
-                kwargs["edisp"] = self.edisp.downsample(
-                    factor=factor, axis_name=axis_name, weights=edisp_weights
-                )
-            else:
-                kwargs["edisp"] = self.edisp.copy()
+        kwargs = {
+            "gti": self.gti,
+            "name": make_name(name),
+            "meta_table": self.meta_table,
+        }
 
-        if self.psf is not None:
-            if axis_name in ["energy_true"]:
-                kwargs["psf"] = self.psf.downsample(factor=factor, axis_name=axis_name)
-            else:
-                kwargs["psf"] = self.psf.copy()
+        for key in downsample_maps:
+            map_, options = getattr(self, key), downsample_options[key]
+            kwargs[key] = map_.downsample(factor=factor, axis_name=axis_name, **options)
 
-        if self.mask_safe is not None:
-            if axis_name in [None, "energy"]:
-                kwargs["mask_safe"] = self.mask_safe.downsample(
-                    factor=factor, preserve_counts=False, axis_name=axis_name
-                )
-            else:
-                kwargs["mask_safe"] = self.mask_safe.copy()
-
-        if self.mask_fit is not None:
-            if axis_name in [None, "energy"]:
-                kwargs["mask_fit"] = self.mask_fit.downsample(
-                    factor=factor, preserve_counts=False, axis_name=axis_name
-                )
-            else:
-                kwargs["mask_fit"] = self.mask_fit.copy()
+        for key in copy_maps:
+            kwargs[key] = getattr(self, key).copy()
 
         return self.__class__(**kwargs)
 
