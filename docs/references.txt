@@ -18,6 +18,7 @@
 .. _probfit: https://github.com/iminuit/probfit
 .. _h5py: http://www.h5py.org/
 .. _naima: https://github.com/zblz/naima
+.. _pyvo: https://pyvo.readthedocs.io
 .. _ROOT: https://root.cern.ch/drupal/
 .. _PyROOT: https://root.cern.ch/drupal/content/pyroot
 .. _rootpy: http://www.rootpy.org/
