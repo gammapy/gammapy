@@ -111,7 +111,9 @@ def test_datasets_likelihood(datasets):
 
 @requires_data()
 def test_datasets_likelihood_with_penalty(map_datasets):
-    assert_allclose(map_datasets.stat_sum(), 4132.493313)
+    # The source prediction uses PSF containment at the exposure energies.
+    expected_stat = 4132.478917
+    assert_allclose(map_datasets.stat_sum(), expected_stat)
 
     norm_model = PiecewiseNormSpectralModel(energy=np.geomspace(0.1, 10, 5) * u.TeV)
 
@@ -130,7 +132,7 @@ def test_datasets_likelihood_with_penalty(map_datasets):
 
     map_datasets.models = models
 
-    assert_allclose(map_datasets.stat_sum(), 4132.493313 + 10)
+    assert_allclose(map_datasets.stat_sum(), expected_stat + 10)
 
     map_datasets.models["src"].spectral_model = map_datasets.models[
         "src"
@@ -143,7 +145,7 @@ def test_datasets_likelihood_with_penalty(map_datasets):
         models  # TODO: removing the penalty is quite complex should be simpler
     )
 
-    assert_allclose(map_datasets.stat_sum(), 4132.493313)
+    assert_allclose(map_datasets.stat_sum(), expected_stat)
 
     with pytest.raises(ValueError):
         models.set_penalties([[1, 2]])
