@@ -1,6 +1,7 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 import copy
 import html
+import logging
 import warnings
 from operator import le, lt
 import numpy as np
@@ -14,6 +15,8 @@ from gammapy.utils.time import TIME_REF_DEFAULT, time_ref_from_dict
 from .metadata import GTIMetaData
 
 __all__ = ["GTI"]
+
+log = logging.getLogger(__name__)
 
 
 class GTI:
@@ -93,12 +96,15 @@ class GTI:
         if not set(colnames).issubset(table.colnames):
             raise ValueError("GTI table not correctly defined.")
 
-        if len(table) == 0:
-            return table
-
         for name in colnames:
             if not isinstance(table[name], Time):
                 raise TypeError(f"Column {name} is not a Time object.")
+
+        n_inverted = int(np.sum(table["STOP"] < table["START"]))
+        if n_inverted > 0:
+            raise ValueError(
+                f"GTI table has {n_inverted} interval(s) with STOP < START."
+            )
 
         return table
 
@@ -152,6 +158,8 @@ class GTI:
         """
         filename = make_path(filename)
         with fits.open(str(make_path(filename)), memmap=False) as hdulist:
+            if hdu not in hdulist:
+                raise KeyError(f"GTI HDU '{hdu}' not found in {filename}.")
             gti_hdu = hdulist[hdu]
             if checksum:
                 if gti_hdu.verify_checksum() != 1:
@@ -177,6 +185,11 @@ class GTI:
             raise ValueError(f'Only the "gadf" format supported, got {format}')
 
         table = Table.read(table_hdu)
+        if len(table) == 0:
+            log.warning(
+                f"The GTI table of HDU '{table_hdu.name}' has zero rows: "
+                "the observation has no live time."
+            )
         time_ref = time_ref_from_dict(table.meta, format="mjd", scale="tt")
 
         # Check if TIMEUNIT keyword is present, otherwise assume seconds
@@ -229,6 +242,9 @@ class GTI:
         hdulist.writeto(make_path(filename), **kwargs)
 
     def __str__(self):
+        if len(self.table) == 0:
+            return "GTI info:\n- Number of GTIs: 0\n- Duration: 0.0 s\n"
+
         t_start_met = self.met_start[0]
         t_stop_met = self.met_stop[-1]
         t_start = self.time_start[0].fits
@@ -304,6 +320,11 @@ class GTI:
         gti : `GTI`
             GTI table.
         """
+        if len(time_intervals) == 0:
+            raise ValueError(
+                "time_intervals is empty: at least one time interval is required."
+            )
+
         start = Time([_[0] for _ in time_intervals])
         stop = Time([_[1] for _ in time_intervals])
 
@@ -328,6 +349,11 @@ class GTI:
         gti : `GTI`
             Copy of the GTI table with selection applied.
         """
+        if inverted:
+            # keep everything outside the time interval, cropping or splitting
+            # the GTIs overlapping it
+            return self.delete_interval(time_interval)
+
         interval_start, interval_stop = time_interval
         interval_start.format = self.time_start.format
         interval_stop.format = self.time_stop.format
@@ -336,36 +362,27 @@ class GTI:
         mask = self.time_start <= interval_stop
         mask &= self.time_stop > interval_start
 
-        if inverted:
-            gti_selected = self.table[~mask]
-            mask = (gti_selected["START"] >= interval_start) & (
-                gti_selected["STOP"] >= interval_stop
-            )
-            gti_selected["START"][mask] = interval_stop
-            mask = (gti_selected["START"] <= interval_start) & (
-                gti_selected["STOP"] <= interval_stop
-            )
-            gti_selected["STOP"][mask] = interval_start
-            return self.__class__(gti_selected)
-
         gti_within = self.table[mask]
 
-        # crop the GTIs
-        gti_within["START"] = np.clip(
-            gti_within["START"], interval_start, interval_stop
-        )
+        # crop the GTIs, keeping `~astropy.time.Time` columns (also when no GTI
+        # is selected)
+        start = gti_within["START"]
+        start[start < interval_start] = interval_start
+        stop = gti_within["STOP"]
+        stop[stop > interval_stop] = interval_stop
 
-        gti_within["STOP"] = np.clip(gti_within["STOP"], interval_start, interval_stop)
-
-        return self.__class__(gti_within)
+        return self.__class__(gti_within, reference_time=self.time_ref)
 
     def delete_interval(self, time_interval):
-        """Select and crop GTIs in time interval.
+        """Delete a time interval from the GTIs.
+
+        A GTI containing the deleted interval is split in two, a GTI overlapping
+        it is cropped and a GTI lying within it is removed.
 
         Parameters
         ----------
         time_interval : [`astropy.time.Time`, `astropy.time.Time`]
-            Start and stop time for the selection.
+            Start and stop time of the interval to delete.
 
         Returns
         -------
@@ -376,17 +393,20 @@ class GTI:
         interval_start.format = self.time_start.format
         interval_stop.format = self.time_stop.format
 
-        trim_table = self.table.copy()
+        table = self.table
 
-        trim_table["STOP"][
-            (self.time_start < interval_start) & (self.time_stop > interval_start)
-        ] = interval_start
-        trim_table["START"][
-            (self.time_start < interval_stop) & (self.time_stop > interval_stop)
-        ] = interval_stop
-        mask = (self.time_stop > interval_stop) | (self.time_start < interval_start)
+        # Part of each GTI before the deleted interval
+        before = table[table["START"] < interval_start]
+        before["STOP"][before["STOP"] > interval_start] = interval_start
 
-        return self.__class__(trim_table[mask])
+        # Part of each GTI after the deleted interval
+        after = table[table["STOP"] > interval_stop]
+        after["START"][after["START"] < interval_stop] = interval_stop
+
+        trim_table = vstack([before, after])
+        trim_table.sort("START")
+
+        return self.__class__(trim_table, reference_time=self.time_ref)
 
     def stack(self, other):
         """Stack with another GTI in place.
@@ -438,6 +458,9 @@ class GTI:
         """
         # Algorithm to merge overlapping intervals is well-known,
         # see e.g. https://stackoverflow.com/a/43600953/498873
+
+        if len(self.table) == 0:
+            return self.copy()
 
         table = self.table.copy()
         table.sort("START")

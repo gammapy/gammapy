@@ -2650,3 +2650,16 @@ def test_map_dataset_hpx_evaluation_with_model():
     assert hpxmap_dataset.evaluators["test"].contributes
 
     assert_allclose(hpxmap_dataset.npred().data[1, 0], 16.300328)
+
+
+@pytest.mark.parametrize("lazy", [False, True])
+def test_map_dataset_read_without_gti(tmp_path, lazy):
+    axis = MapAxis.from_energy_bounds("1 TeV", "10 TeV", nbin=2)
+    geom = WcsGeom.create(npix=5, binsz=0.1, axes=[axis])
+    dataset = MapDataset(counts=Map.from_geom(geom), name="no-gti")
+    assert dataset.gti is None
+
+    dataset.write(tmp_path / "dataset.fits")
+    dataset_read = MapDataset.read(tmp_path / "dataset.fits", lazy=lazy)
+
+    assert dataset_read.gti is None

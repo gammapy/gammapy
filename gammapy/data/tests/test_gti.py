@@ -2,6 +2,7 @@
 import pytest
 from numpy.testing import assert_allclose
 import astropy.units as u
+from astropy.io import fits
 from astropy.table import QTable, Table
 from astropy.time import Time
 from gammapy.data import GTI
@@ -33,6 +34,14 @@ def test_gti_table_validation():
 
     bad_table = QTable([[1], [2]], names=["START", "STOP"])
     with pytest.raises(TypeError):
+        GTI._validate_table(bad_table)
+
+    # a zero-length interval is accepted
+    table = QTable([start, start], names=["START", "STOP"])
+    assert GTI._validate_table(table) == table
+
+    bad_table = QTable([stop, start], names=["START", "STOP"])
+    with pytest.raises(ValueError, match="1 interval\\(s\\) with STOP < START"):
         GTI._validate_table(bad_table)
 
 
@@ -131,7 +140,38 @@ def test_select_time(time_interval, expected_length, expected_times):
 
     gti_selected_inverted = gti.select_time(time_interval, inverted=True)
 
-    assert len(gti_selected_inverted.table) == 39042 - expected_length
+    # the selection and its inverse split the total GTI duration
+    # (time_sum is not defined for an empty GTI)
+    time_sum_selected = gti_selected.time_sum if expected_length else 0 * u.s
+    assert_allclose(
+        (time_sum_selected + gti_selected_inverted.time_sum).to_value("s"),
+        gti.time_sum.to_value("s"),
+        rtol=1e-9,
+    )
+
+
+def test_select_time_inverted_crops_overlapping_gti():
+    time_ref = Time("2010-01-01")
+    gti = make_gti(
+        {"START": [0, 200] * u.s, "STOP": [100, 300] * u.s}, time_ref=time_ref
+    )
+
+    gti_selected = gti.select_time(time_ref + [40, 60] * u.s, inverted=True)
+
+    assert_allclose(gti_selected.met_start.to_value("s"), [0, 60, 200], atol=1e-6)
+    assert_allclose(gti_selected.met_stop.to_value("s"), [40, 100, 300], atol=1e-6)
+
+
+@pytest.mark.parametrize("inverted", [False, True])
+def test_select_time_reference_time(inverted):
+    time_ref = Time("2010-01-01")
+    gti = make_gti(
+        {"START": [0, 200] * u.s, "STOP": [100, 300] * u.s}, time_ref=time_ref
+    )
+
+    gti_selected = gti.select_time(time_ref + [50, 150] * u.s, inverted=inverted)
+
+    assert_time_allclose(gti_selected.time_ref, time_ref)
 
 
 def test_gti_delete_intervals():
@@ -207,6 +247,36 @@ def test_gti_delete_intervals():
     )
 
 
+@pytest.mark.parametrize(
+    "interval, expected_start, expected_stop",
+    [
+        # deleted interval within a GTI: the GTI is split in two
+        ([40, 60], [0, 60, 200], [40, 100, 300]),
+        # deleted interval overlapping the start of a GTI: the GTI is cropped
+        ([150, 250], [0, 250], [100, 300]),
+        # deleted interval containing a GTI: the GTI is removed
+        ([150, 350], [0], [100]),
+        # deleted interval in a gap: the GTIs are unchanged
+        ([120, 180], [0, 200], [100, 300]),
+    ],
+)
+def test_gti_delete_interval_cases(interval, expected_start, expected_stop):
+    time_ref = Time("2010-01-01")
+    gti = make_gti(
+        {"START": [0, 200] * u.s, "STOP": [100, 300] * u.s}, time_ref=time_ref
+    )
+
+    gti_trim = gti.delete_interval(time_ref + interval * u.s)
+
+    assert_allclose(gti_trim.met_start.to_value("s"), expected_start, atol=1e-6)
+    assert_allclose(gti_trim.met_stop.to_value("s"), expected_stop, atol=1e-6)
+    assert_time_allclose(gti_trim.time_ref, time_ref)
+
+    # the input GTI is not modified
+    assert_allclose(gti.met_start.to_value("s"), [0, 200], atol=1e-6)
+    assert_allclose(gti.met_stop.to_value("s"), [100, 300], atol=1e-6)
+
+
 def test_gti_stack():
     time_ref = Time("2010-01-01")
     gti1 = make_gti({"START": [0, 2] * u.s, "STOP": [1, 3] * u.s}, time_ref=time_ref)
@@ -276,3 +346,70 @@ def test_gti_creation_metadata():
 
     hdu = gti.to_table_hdu(format="gadf")
     assert "MJDREFI" in hdu.header
+
+
+def test_gti_select_time_no_overlap():
+    t_ref = Time("2020-01-01T00:00:00")
+    gti = GTI.create(start=[0, 100] * u.s, stop=[50, 150] * u.s, reference_time=t_ref)
+
+    selected = gti.select_time([t_ref + 1000 * u.s, t_ref + 2000 * u.s])
+
+    assert len(selected.table) == 0
+    assert isinstance(selected.time_start, Time)
+    assert isinstance(selected.time_stop, Time)
+    assert_allclose(selected.time_sum.to_value("s"), 0)
+    assert len(selected.met_start) == 0
+    assert "Number of GTIs: 0" in str(selected)
+
+
+def test_gti_select_time_crop():
+    t_ref = Time("2020-01-01T00:00:00")
+    gti = GTI.create(start=[0, 100] * u.s, stop=[50, 150] * u.s, reference_time=t_ref)
+
+    selected = gti.select_time([t_ref + 10 * u.s, t_ref + 120 * u.s])
+
+    assert isinstance(selected.time_start, Time)
+    assert_allclose(selected.met_start.to_value("s"), [10, 100])
+    assert_allclose(selected.met_stop.to_value("s"), [50, 120])
+
+
+def test_gti_from_time_intervals_empty():
+    with pytest.raises(ValueError, match="time_intervals is empty"):
+        GTI.from_time_intervals([])
+
+
+def test_gti_read_empty_table(tmp_path, caplog):
+    t_ref = Time("2020-01-01T00:00:00")
+    gti = GTI.create(start=[] * u.s, stop=[] * u.s, reference_time=t_ref)
+    gti.write(tmp_path / "gti.fits")
+
+    with caplog.at_level("WARNING"):
+        gti_read = GTI.read(tmp_path / "gti.fits")
+
+    assert "has zero rows: the observation has no live time" in caplog.text
+    assert len(gti_read.table) == 0
+    assert_allclose(gti_read.time_sum.to_value("s"), 0)
+
+
+def test_gti_read_missing_hdu(tmp_path):
+    fits.HDUList([fits.PrimaryHDU()]).writeto(tmp_path / "no_gti.fits")
+
+    with pytest.raises(KeyError, match="GTI HDU 'GTI' not found"):
+        GTI.read(tmp_path / "no_gti.fits")
+
+
+def test_gti_union_empty():
+    t_ref = Time("2020-01-01T00:00:00")
+    gti = GTI.create(start=[] * u.s, stop=[] * u.s, reference_time=t_ref)
+
+    union = gti.union()
+
+    assert len(union.table) == 0
+    assert_allclose(union.time_sum.to_value("s"), 0)
+    assert union.time_ref == t_ref
+
+
+def test_gti_table_validation_empty_not_time():
+    table = Table({"START": [], "STOP": []})
+    with pytest.raises(TypeError, match="Column START is not a Time object"):
+        GTI(table)
