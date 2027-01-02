@@ -1,0 +1,1 @@
+Fix the sign, the reference value and the norm values of the fit statistic profiles in `~gammapy.estimators.FluxPoints` for GADF and Fermipy likelihood SED tables, and for `~gammapy.estimators.FluxPointsEstimator` if the scan range differs between the energy bins.

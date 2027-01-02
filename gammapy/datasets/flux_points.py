@@ -387,14 +387,18 @@ class FluxPointsDataset(Dataset):
         interpolators = np.empty(shape_axes, dtype=object)
         self._mask_valid = np.ones(self.data.dnde.data.shape, dtype=bool)
         for idx in np.ndindex(shape_axes):
-            stat_scan = np.abs(
+            stat_scan = (
                 self.data.stat_scan.data[idx].squeeze()
                 - self.data.stat.data[idx].squeeze()
             )
-            self._mask_valid[idx] = np.all(np.isfinite(stat_scan))
+            # A profile with its own norm values is NaN at those of the other profiles
+            valid = np.isfinite(stat_scan)
+            self._mask_valid[idx] = valid.sum() >= min(3, len(valid))
+            if not self._mask_valid[idx]:
+                valid[:] = True  # interpolate to NaN
             interpolators[idx] = interpolate_profile(
-                value_scan,
-                stat_scan,
+                value_scan[valid],
+                stat_scan[valid],
                 interp_scale=self.stat_kwargs["interp_scale"],
                 extrapolate=self.stat_kwargs["extrapolate"],
             )

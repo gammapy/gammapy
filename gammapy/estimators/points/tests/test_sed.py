@@ -518,6 +518,25 @@ def test_flux_points_estimator_no_norm_scan(fpe_pwl, tmpdir):
     assert fp_new.meta["sed_type_init"] == "likelihood"
 
 
+def test_flux_points_estimator_norm_scan_per_bin():
+    """The scan range follows from the norm error, so it differs between the bins."""
+    model = SkyModel(spectral_model=PowerLawSpectralModel(), name="source")
+    dataset = simulate_spectrum_dataset(model)
+    dataset.models = model
+    estimator = FluxPointsEstimator(
+        energy_edges=[1, 3, 10, 30] * u.TeV,
+        source="source",
+        selection_optional=["ul", "scan"],
+        norm=Parameter("norm", 1, scan_n_sigma=4, scan_n_values=21),
+    )
+    fp = estimator.run([dataset])
+
+    assert fp.stat_scan.geom.axes["norm"].nbin == 3 * 21
+    assert_allclose(np.isfinite(fp.stat_scan.data).sum(axis=1).squeeze(), 21)
+    norm_ul = fp.recompute_ul(n_sigma_ul=2).norm_ul
+    assert_allclose(norm_ul.data, fp.norm_ul.data, rtol=1e-3)
+
+
 def test_no_likelihood_contribution():
     dataset = simulate_spectrum_dataset(
         SkyModel(spectral_model=PowerLawSpectralModel(), name="source")

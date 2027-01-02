@@ -49,6 +49,37 @@ def dataset():
     return dataset
 
 
+def test_flux_point_dataset_profile_norm_scan_per_bin():
+    """Each energy bin has its own norm values, as in Fermipy SED files."""
+    reference = PowerLawSpectralModel(index=2, amplitude="1e-12 cm-2 s-1 TeV-1")
+    e_min, e_max = [1, 10] * u.TeV, [10, 100] * u.TeV
+    # Second scan: log-likelihood 0.5 larger than for the best fit norm
+    table = Table(
+        {
+            "e_min": e_min,
+            "e_max": e_max,
+            "e_ref": np.sqrt(e_min * e_max),
+            "norm": [2.0, 5.0],
+            "loglike": [-100.0, -50.0],
+            "norm_scan": [[0.0, 1.0, 2.0, 3.0, 4.0], [0.0, 5.0, 10.0, 15.0, 20.0]],
+            "dloglike_scan": [
+                [-2.0, -0.5, 0.0, -0.5, -2.0],
+                [-1.5, 0.0, 0.5, 0.0, -1.5],
+            ],
+        },
+        meta={"SED_TYPE": "likelihood"},
+    )
+    data = FluxPoints.from_table(table, reference_model=reference)
+    model = SkyModel(spectral_model=reference.copy())
+    dataset = FluxPointsDataset(models=model, data=data, stat_type="profile")
+
+    assert np.all(dataset.mask_valid)
+    for norm in [0, 1.5, 2, 3, 4]:
+        model.parameters["amplitude"].value = norm * 1e-12
+        expected = [(norm - 2) ** 2, ((norm - 10) / 5) ** 2 - 1]
+        assert_allclose(dataset.stat_array().squeeze(), expected, atol=1e-10)
+
+
 @requires_data()
 def test_flux_point_dataset_serialization(tmp_path):
     path = "$GAMMAPY_DATA/tests/spectrum/flux_points/diff_flux_points.fits"

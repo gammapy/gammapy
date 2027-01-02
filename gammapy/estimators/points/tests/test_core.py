@@ -3,6 +3,7 @@ import pytest
 import numpy as np
 from numpy.testing import assert_allclose
 import astropy.units as u
+from astropy.io import fits
 from astropy.table import Table
 from astropy.time import Time
 import matplotlib.pyplot as plt
@@ -466,6 +467,160 @@ def test_table_columns():
 
     assert fp.available_quantities == ["norm", "n_dof"]
     assert_allclose(fp.n_dof.data.ravel(), table["n_dof"])
+
+
+def likelihood_sed_table(reference):
+    """Table with a different norm_scan in each row, like in Fermipy SED files.
+
+    The log-likelihoods are -100 - (norm - 2) ** 2 / 2 and -50 - (norm - 10) ** 2 / 50.
+    """
+    table = Table()
+    table["e_min"] = [1000.0, 10000.0] * u.MeV
+    table["e_max"] = [10000.0, 100000.0] * u.MeV
+    table["e_ref"] = np.sqrt(table["e_min"].quantity * table["e_max"].quantity)
+    model = PowerLawSpectralModel(
+        index=2, amplitude="1e-13 cm-2 s-1 MeV-1", reference="1 GeV"
+    )
+    ref_flux = model.integral(table["e_min"].quantity, table["e_max"].quantity)
+    ref_eflux = model.energy_flux(table["e_min"].quantity, table["e_max"].quantity)
+    table["ref_dnde"] = model(table["e_ref"].quantity).value * u.Unit("ph/(MeV cm2 s)")
+    table["ref_flux"] = ref_flux.to_value("cm-2 s-1") * u.Unit("ph/(cm2 s)")
+    table["ref_eflux"] = ref_eflux.to_value("MeV cm-2 s-1") * u.Unit("MeV/(cm2 s)")
+    table["norm"] = [2.0, 10.0]
+    table["norm_err"] = [1.0, 5.0]
+    table["norm_ul"] = [3.5, 17.5]
+    table["ts"] = [4.0, 4.0]
+    table["loglike"] = [-100.0, -50.0]
+    table["norm_scan"] = [[0.0, 1.0, 2.0, 3.0, 4.0], [0.0, 5.0, 10.0, 15.0, 20.0]]
+    if reference == "loglike":
+        table["dloglike_scan"] = [[-2.0, -0.5, 0.0, -0.5, -2.0]] * 2
+    else:
+        table["loglike_null"] = [-102.0, -52.0]
+        table["dloglike_scan"] = [[0.0, 1.5, 2.0, 1.5, 0.0]] * 2
+    return table
+
+
+@pytest.mark.parametrize("reference", ["loglike", "loglike_null"])
+def test_read_likelihood_sed(tmp_path, reference):
+    table = likelihood_sed_table(reference)
+    fits.BinTableHDU(table, name="SED").writeto(tmp_path / "sed.fits")
+    fp = FluxPoints.read(tmp_path / "sed.fits", sed_type="likelihood")
+
+    nan = np.nan
+    norm = [0, 1, 2, 3, 4, 5, 10, 15, 20]
+    stat_scan = [
+        [204, 201, 200, 201, 204, nan, nan, nan, nan],
+        [104, nan, nan, nan, nan, 101, 100, 101, 104],
+    ]
+    assert_allclose(fp.stat_scan.geom.axes["norm"].center, norm)
+    assert_allclose(fp.stat_scan.data.squeeze(), stat_scan)
+    assert_allclose(fp.stat.data.squeeze(), [200, 100])
+    if reference == "loglike_null":
+        assert_allclose(fp.stat_null.data.squeeze(), [204, 104])
+
+    fp_ul = fp.recompute_ul(n_sigma_ul=1.5)
+    assert_allclose(fp_ul.norm_ul.data.squeeze(), [3.5, 17.5], rtol=1e-5)
+
+    for filename in ["test.fits", "test.ecsv"]:
+        fp.write(tmp_path / filename)
+        actual = FluxPoints.read(tmp_path / filename)
+        assert_allclose(actual.stat_scan.geom.axes["norm"].center, norm)
+        assert_allclose(actual.stat_scan.data.squeeze(), stat_scan)
+
+
+def test_likelihood_sed_norm_scan_round_off():
+    """The norm 1.3 is in both scans, but differs by round-off."""
+    table = likelihood_sed_table("loglike")
+    norm, norm_err = np.array([[1.0], [2.0]]), np.array([[0.1], [0.2]])
+    n_sigma = np.linspace(-4, 4, 17)
+    table["norm"], table["norm_err"] = norm[:, 0], norm_err[:, 0]
+    table["norm_scan"] = norm + norm_err * n_sigma
+    table["dloglike_scan"] = [-0.5 * n_sigma**2] * 2
+    fp = FluxPoints.from_table(table, sed_type="likelihood")
+
+    axis = fp.stat_scan.geom.axes["norm"]
+    assert axis.nbin == len(np.unique(table["norm_scan"].round(10)))
+    assert_allclose(fp.recompute_ul(n_sigma_ul=2).norm_ul.data.squeeze(), [1.2, 2.4])
+
+    for idx, stat in enumerate([200, 100]):
+        fp_bin = fp.slice_by_idx({"energy": slice(idx, idx + 1)})
+        stat_scan = fp_bin.stat_scan.data.squeeze()
+        valid = np.isfinite(stat_scan)
+        assert_allclose(axis.center[valid], table["norm_scan"][idx])
+        assert_allclose(stat_scan[valid], stat + n_sigma**2)
+
+
+def test_likelihood_sed_lightcurve_format():
+    table = likelihood_sed_table("loglike")
+    table_lc = Table({"time_min": [60000.0], "time_max": [60001.0]})
+    table_lc.meta.update({"MJDREFI": 0, "MJDREFF": 0.0, "TIMESYS": "tt"})
+    table_lc.meta.update({"TIMEUNIT": "d", "SED_TYPE": "likelihood"})
+    for name in table.colnames:
+        table_lc[name] = table[name][np.newaxis]
+
+    lc = FluxPoints.from_table(table_lc, reference_model=PowerLawSpectralModel())
+    fp = FluxPoints.from_table(table, sed_type="likelihood")
+    assert lc.stat_scan.geom.axes.names == ["norm", "energy", "time"]
+    assert_allclose(lc.stat_scan.data[0], fp.stat_scan.data)
+
+
+def test_likelihood_sed_plot_ts_profiles():
+    table = likelihood_sed_table("loglike")
+    fp = FluxPoints.from_table(table, sed_type="likelihood")
+    with mpl_plot_check():
+        ax = fp.plot_ts_profiles(sed_type="dnde", vmin=-10)
+
+    mesh = ax.collections[0]
+    values = np.ma.filled(mesh.get_array().astype(float), np.nan).reshape((-1, 2)).T
+    edges = mesh.get_coordinates()[:, 0, 1]
+    dnde = np.sqrt(edges[1:] * edges[:-1])
+    for value, dnde_ref, norm, norm_err in zip(
+        values, fp.dnde_ref.squeeze().to_value("TeV-1 s-1 cm-2"), [2, 10], [1, 5]
+    ):
+        norm_plot = dnde / dnde_ref
+        expected = -(((norm_plot - norm) / norm_err) ** 2)
+        expected[norm_plot > norm + 2 * norm_err] = np.nan
+        assert_allclose(value, expected, atol=1e-6)
+
+
+@pytest.mark.parametrize("time_min", [[0, 1], [0, 3]], ids=["contiguous", "gap"])
+def test_likelihood_lightcurve_plot_ts_profiles(time_min):
+    table = likelihood_sed_table("loglike")
+    table_lc = Table({"time_min": time_min, "time_max": np.add(time_min, 1)})
+    table_lc.meta.update({"MJDREFI": 60000, "MJDREFF": 0.0, "TIMESYS": "tt"})
+    table_lc.meta.update({"TIMEUNIT": "d", "SED_TYPE": "likelihood"})
+    for name in table.colnames:
+        column = table[name][:, np.newaxis]
+        if name.startswith(("e_", "ref_")):  # one energy bin for both times
+            column[1] = column[0]
+        table_lc[name] = column
+
+    lc = FluxPoints.from_table(table_lc, reference_model=PowerLawSpectralModel())
+    with mpl_plot_check():
+        ax = lc.plot_ts_profiles(sed_type="dnde", vmin=-10)
+
+    mesh = ax.collections[0]
+    n_time = 2 if time_min[1] == 1 else 3
+    values = (
+        np.ma.filled(mesh.get_array().astype(float), np.nan).reshape((-1, n_time)).T
+    )
+    edges = mesh.get_coordinates()[:, 0, 1]
+    dnde_ref = lc.dnde_ref.squeeze().to_value("TeV-1 s-1 cm-2")
+    norm_plot = (edges[1:] + edges[:-1]) / 2 / dnde_ref
+    for value, norm, norm_err in zip(values[[0, -1]], [2, 10], [1, 5]):
+        expected = -(((norm_plot - norm) / norm_err) ** 2)
+        expected[norm_plot > norm + 2 * norm_err] = np.nan
+        assert_allclose(value, expected, atol=1e-6)
+
+    # nothing is plotted in the gap
+    assert np.all(np.isnan(values[1:-1]))
+
+
+def test_likelihood_sed_resample_axis():
+    fp = FluxPoints.from_table(likelihood_sed_table("loglike"), sed_type="likelihood")
+    axis = MapAxis.from_energy_edges([1, 100] * u.GeV)
+    with pytest.raises(ValueError, match="different norm values"):
+        fp.resample_axis(axis_new=axis)
 
 
 @requires_data()
